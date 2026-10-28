@@ -1,7 +1,7 @@
 // Rastro — jornada (sankey) e funil
 import { S, api, baseParams, esc, fmtInt, fmtPct, showTip, hideTip, go, $, $$, site } from './app.js';
 
-const NODE_COLORS = ['#c8f550', '#5ec8ff', '#b18cff', '#ffb547', '#ff7a6b', '#4fe0c0', '#6b6f76'];
+const NODE_COLORS = ['#7cc4ff', '#4f7dff', '#b18cff', '#ffb547', '#ff7a6b', '#4fe0c0', '#6b6f76'];
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem('rastro_' + k)) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem('rastro_' + k, JSON.stringify(v)); } catch {} };
 
