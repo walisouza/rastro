@@ -283,7 +283,7 @@ const FX_SEL = '.nav a, .btn, a.kpi, .chip, .seg button, .tabbar a, .tabbar butt
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isLight = () => document.documentElement.dataset.theme === 'light';
 // faíscas só em tons de luz (creme/azul claro); laranja só no clique, como acento
-const sparkColors = (click) => (isLight() ? ['#1c4f9c', '#e55812', '#6f93c9'] : click ? ['#f5ee9e', '#ffd9a0', '#e55812', '#a9c6ff'] : ['#f5ee9e', '#cfe0ff', '#fff8cc']);
+const sparkColors = (click) => (isLight() ? ['#111214', '#e55812', '#8a8c92'] : click ? ['#f5ee9e', '#ffd9a0', '#e55812', '#ffffff'] : ['#f5ee9e', '#ffffff', '#fff8cc']);
 // anel fino que se expande do ponto: a "explosão"
 function ring(t, x, y, strong) {
   if (REDUCE) return;
@@ -431,7 +431,7 @@ function skeleton(view) {
   return `<div class="sk-wrap">${head}<i class="sk sk-panel"></i><i class="sk sk-panel" style="height:180px"></i></div>`;
 }
 function syncThemeColor() {
-  const c = document.documentElement.dataset.theme === 'light' ? '#f4f2e8' : '#021329';
+  const c = document.documentElement.dataset.theme === 'light' ? '#f4f2e8' : '#0a0a0b';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
 }
 function hideSplash() {
