@@ -72,3 +72,35 @@ node test/server.mjs   # painel local em http://localhost:8899 (senha: teste123)
 ```
 
 O teste abre um site falso (`test/site/`) com o script e simula visitas, cliques, rage clicks, scroll e navegação. Depois confere a fila, o banco, o mapa de calor, o replay (incluindo a máscara de campos), a jornada, o funil e o bloqueio de domínio.
+
+## API de leitura (dashboards internos)
+
+Só números agregados da **Visão geral** (nada de replay, clique ou dado de pessoa). Use **sempre do servidor**: a chave não pode ir para o navegador.
+
+**Ativar:** no Supabase → Edge Functions → Secrets, crie `RASTRO_READ_KEY` com uma chave longa (mín. 24 caracteres), por ex. gerada com `openssl rand -hex 32`. Para trocar sem derrubar ninguém, coloque as duas separadas por vírgula durante a troca.
+
+**Endpoints** (base: `https://<projeto>.supabase.co/functions/v1/rastro`), header `x-rastro-key: <chave>`:
+
+- `GET /stats/sites` → `{ sites: [{ id, name, domains }] }`
+- `GET /stats/overview?site=<id ou nome>&from=<ISO>&to=<ISO>&device=<desktop|mobile|tablet>`
+  - padrão: últimos 30 dias, todos os dispositivos
+  - resposta: `{ site, period, previous_period, kpis, previous, generated_at }`
+  - `kpis`/`previous`: `sessions, visitors, pageviews, conversion (0–1), conversions, avg_duration_ms, bounce (0–1), scroll_pct (0–100), activity (0–1), rage_sessions (0–1), error_sessions (0–1), new_visitors (0–1), pages_per_session`
+
+**Next.js (App Router), Route Handler:**
+
+```ts
+// app/api/rastro/route.ts
+export const revalidate = 300; // cache de 5 min
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const site = searchParams.get('site') ?? 'Dunamiscon';
+  const r = await fetch(`${process.env.RASTRO_API_URL}/stats/overview?site=${encodeURIComponent(site)}`, {
+    headers: { 'x-rastro-key': process.env.RASTRO_READ_KEY! },
+    next: { revalidate: 300 },
+  });
+  return Response.json(await r.json(), { status: r.status });
+}
+```
+
+`.env.local` do dashboard: `RASTRO_API_URL=https://<projeto>.supabase.co/functions/v1/rastro` e `RASTRO_READ_KEY=<a mesma chave>`.
