@@ -281,18 +281,31 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeKpi()
 // ================================================================ efeito de gradiente no clique
 const FX_SEL = '.nav a, .btn, a.kpi, .chip, .seg button, .tabbar a, .tabbar button, .sheet a, .sheet button, .rail-foot button, .ico-btn, .rail-tg, .site-pick button';
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sparkColors = () => (document.documentElement.dataset.theme === 'light' ? ['#e55812', '#f15946', '#1c4f9c', '#e8b322'] : ['#f5ee9e', '#e55812', '#f15946', '#ffd9a0']);
-// explosãozinha: faíscas saem do ponto e somem (Web Animations, sem custo depois que terminam)
-function sparks(t, x, y, n, dist) {
+const isLight = () => document.documentElement.dataset.theme === 'light';
+// faíscas só em tons de luz (creme/azul claro); laranja só no clique, como acento
+const sparkColors = (click) => (isLight() ? ['#1c4f9c', '#e55812', '#6f93c9'] : click ? ['#f5ee9e', '#ffd9a0', '#e55812', '#a9c6ff'] : ['#f5ee9e', '#cfe0ff', '#fff8cc']);
+// anel fino que se expande do ponto: a "explosão"
+function ring(t, x, y, strong) {
   if (REDUCE) return;
-  const cols = sparkColors();
+  const r = t.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * (strong ? 1.25 : 0.9);
+  const el = document.createElement('i'); el.className = 'ring';
+  el.style.cssText = `left:${x - d / 2}px;top:${y - d / 2}px;width:${d}px;height:${d}px`;
+  t.appendChild(el);
+  el.animate([{ transform: 'scale(.02)', opacity: strong ? 0.9 : 0.7 }, { transform: 'scale(1)', opacity: 0 }],
+    { duration: strong ? 750 : 1000, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => el.remove();
+}
+// explosãozinha: faíscas saem do ponto e somem (Web Animations, sem custo depois que terminam)
+function sparks(t, x, y, n, dist, click = false) {
+  if (REDUCE) return;
+  const cols = sparkColors(click);
   for (let i = 0; i < n; i++) {
     const sp = document.createElement('i'); sp.className = 'spark';
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, d = dist * (0.55 + Math.random() * 0.6), sz = 2.5 + Math.random() * 3;
-    sp.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;background:${cols[i % cols.length]}`;
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, d = dist * (0.55 + Math.random() * 0.6), sz = (click ? 2.5 : 1.8) + Math.random() * (click ? 2.5 : 1.6);
+    const col = cols[i % cols.length];
+    sp.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;background:${col};box-shadow:0 0 ${sz * 2}px ${col}`;
     t.appendChild(sp);
     sp.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.95 }, { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(0)`, opacity: 0 }],
-      { duration: 650 + Math.random() * 350, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => sp.remove();
+      { duration: 800 + Math.random() * 400, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => sp.remove();
   }
 }
 const local = (t, e) => { const r = t.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -302,7 +315,7 @@ document.addEventListener('pointerover', (e) => {
   const [x, y] = local(t, e);
   t.classList.add('fx-j'); t.style.setProperty('--mx', x + 'px'); t.style.setProperty('--my', y + 'px');
   requestAnimationFrame(() => requestAnimationFrame(() => t.classList.remove('fx-j')));
-  if (!t._sp || performance.now() - t._sp > 600) { t._sp = performance.now(); sparks(t, x, y, 6, 26); }
+  if (!t._sp || performance.now() - t._sp > 700) { t._sp = performance.now(); ring(t, x, y, false); sparks(t, x, y, 5, 22); }
 });
 document.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
@@ -321,7 +334,7 @@ document.addEventListener('pointerdown', (e) => {
   t.style.setProperty('--x', x + 'px'); t.style.setProperty('--y', y + 'px');
   t.classList.remove('burst'); void t.offsetWidth; t.classList.add('burst');
   clearTimeout(t._fx); t._fx = setTimeout(() => t.classList.remove('burst'), 800);
-  sparks(t, x, y, 12, 46);
+  ring(t, x, y, true); sparks(t, x, y, 10, 44, true);
 });
 
 // cena (Theatre.js): carrega à parte; se falhar, o painel segue sem o efeito
