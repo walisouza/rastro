@@ -280,13 +280,53 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeKpi()
 
 // ================================================================ efeito de gradiente no clique
 const FX_SEL = '.nav a, .btn, a.kpi, .chip, .seg button, .tabbar a, .tabbar button, .sheet a, .sheet button, .rail-foot button, .ico-btn, .rail-tg, .site-pick button';
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sparkColors = () => (document.documentElement.dataset.theme === 'light' ? ['#e55812', '#f15946', '#1c4f9c', '#e8b322'] : ['#f5ee9e', '#e55812', '#f15946', '#ffd9a0']);
+// explosãozinha: faíscas saem do ponto e somem (Web Animations, sem custo depois que terminam)
+function sparks(t, x, y, n, dist) {
+  if (REDUCE) return;
+  const cols = sparkColors();
+  for (let i = 0; i < n; i++) {
+    const sp = document.createElement('i'); sp.className = 'spark';
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, d = dist * (0.55 + Math.random() * 0.6), sz = 2.5 + Math.random() * 3;
+    sp.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;background:${cols[i % cols.length]}`;
+    t.appendChild(sp);
+    sp.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 0.95 }, { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(0)`, opacity: 0 }],
+      { duration: 650 + Math.random() * 350, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => sp.remove();
+  }
+}
+const local = (t, e) => { const r = t.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const t = e.target.closest?.(FX_SEL); if (!t || t.contains(e.relatedTarget)) return;
+  const [x, y] = local(t, e);
+  t.classList.add('fx-j'); t.style.setProperty('--mx', x + 'px'); t.style.setProperty('--my', y + 'px');
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.remove('fx-j')));
+  if (!t._sp || performance.now() - t._sp > 600) { t._sp = performance.now(); sparks(t, x, y, 6, 26); }
+});
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const t = e.target.closest?.(FX_SEL); if (!t) return;
+  const [x, y] = local(t, e);
+  t.style.setProperty('--mx', x + 'px'); t.style.setProperty('--my', y + 'px');
+  if (t.matches('a.kpi')) { const r = t.getBoundingClientRect(); t.style.setProperty('--ry', ((x / r.width - 0.5) * 7).toFixed(2) + 'deg'); t.style.setProperty('--rx', ((0.5 - y / r.height) * 7).toFixed(2) + 'deg'); }
+}, { passive: true });
+document.addEventListener('pointerout', (e) => {
+  const t = e.target.closest?.('a.kpi'); if (!t || t.contains(e.relatedTarget)) return;
+  t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg');
+});
 document.addEventListener('pointerdown', (e) => {
   const t = e.target.closest?.(FX_SEL); if (!t) return;
-  const r = t.getBoundingClientRect();
-  t.style.setProperty('--x', e.clientX - r.left + 'px'); t.style.setProperty('--y', e.clientY - r.top + 'px');
+  const [x, y] = local(t, e);
+  t.style.setProperty('--x', x + 'px'); t.style.setProperty('--y', y + 'px');
   t.classList.remove('burst'); void t.offsetWidth; t.classList.add('burst');
-  clearTimeout(t._fx); t._fx = setTimeout(() => t.classList.remove('burst'), 700);
+  clearTimeout(t._fx); t._fx = setTimeout(() => t.classList.remove('burst'), 800);
+  sparks(t, x, y, 12, 46);
 });
+
+// cena (Theatre.js): carrega à parte; se falhar, o painel segue sem o efeito
+let cinema = null;
+import('./cinema.js').then((m) => { cinema = m; }).catch((e) => console.warn('cena desligada', e));
 
 // ================================================================ troca de filtro ao vivo: números sobem/descem, barras e linhas se ajustam
 function snapView(el) {
@@ -419,6 +459,7 @@ async function route() {
       default: go('#/overview');
     }
     if (snap && alive()) animateFrom(el, snap);
+    else if (alive()) cinema?.enter(el);
   } catch (e) {
     if (alive()) el.innerHTML = `<div class="err">${esc(e.message)}</div>`;
     console.error(e);
