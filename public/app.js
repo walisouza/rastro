@@ -451,7 +451,7 @@ async function route() {
   const el = $('#view');
   if (!S.sites.length && view !== 'settings') { go('#/settings'); return; }
   closeKpi();
-  const key = view + '|' + (arg || '') + '|' + JSON.stringify(q || {});
+  const key = view + '|' + (arg || '') + '|' + (q ? q.toString() : '');
   const live = key === lastRouteKey && el.children.length && !el.querySelector('.sk-wrap, .err');
   lastRouteKey = key;
   const snap = live ? snapView(el) : null;

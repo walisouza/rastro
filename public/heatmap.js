@@ -119,7 +119,8 @@ export async function renderHeatmap(el, alive, q) {
     view && view.draw();
   }));
   $('#hm-metric').onchange = (e) => { metric = e.target.value; lsSet('hm_metric', metric); view && view.draw(); };
-  $$('#hm-dev button').forEach((b) => (b.onclick = () => { setQ('device', b.dataset.v); go('#/heatmap?' + q); }));
+  // muda o endereço de verdade (sem replaceState antes), senão o navegador não dispara a troca de página
+  $$('#hm-dev button').forEach((b) => (b.onclick = () => { if (b.dataset.v === device) return; const p = new URLSearchParams(q); p.set('device', b.dataset.v); go('#/heatmap?' + p); }));
 
   const data = await api('heatmap', { ...params, device, page });
   if (!alive()) return;
