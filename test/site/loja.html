@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Loja teste (Nuvemshop)</title>
+<script src="/t.js" data-key="__KEY__" defer></script></head>
+<body>
+  <h1>Camiseta Teste</h1>
+  <!-- igual à Nuvemshop: botão de formulário, sem link -->
+  <form id="product_form" class="js-product-form" method="post" action="/comprar/" onsubmit="event.preventDefault(); document.getElementById('cart').hidden = false;">
+    <input type="submit" id="buy" class="js-addtocart" value="Comprar" data-store="product-buy-button" data-component="product.add-to-cart">
+  </form>
+  <div id="cart" hidden>
+    <form action="/site/checkout.html" method="get">
+      <input type="submit" id="go" name="go_to_checkout" value="Iniciar compra" data-component="cart.checkout-button">
+    </form>
+  </div>
+</body></html>

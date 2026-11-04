@@ -602,7 +602,7 @@ async function renderOverview(el, alive) {
     ['Sessões', fmtInt(k.sessions), delta(k.sessions, p.sessions)],
     ['Visitantes', fmtInt(k.visitors), delta(k.visitors, p.visitors)],
     ['Pageviews', fmtInt(k.pageviews), delta(k.pageviews, p.pageviews)],
-    [esc(site().goal_label || 'Conversão'), fmtPct(k.conversion), delta(k.conversion, p.conversion), (site().goal ? 'Sessões que clicaram em link com: ' + site().goal : 'Sessões que clicaram em algum link para fora do site') + '. Essas sessões não contam como rejeição.'],
+    [esc(site().goal_label || 'Conversão'), fmtPct(k.conversion), delta(k.conversion, p.conversion), (site().goal ? 'Sessões que clicaram em link ou botão com: ' + site().goal : 'Sessões que clicaram em algum link para fora do site') + '. Essas sessões não contam como rejeição.'],
     ['Duração média', fmtDur(k.avg_duration), delta(k.avg_duration, p.avg_duration)],
     ['Taxa de rejeição', fmtPct(k.bounce), delta(k.bounce, p.bounce, true), 'Sessões de uma página só que não clicaram no link de conversão'],
     ['Scroll médio', k.scroll == null ? '—' : Math.round(k.scroll) + '%', delta(k.scroll, p.scroll)],
@@ -675,7 +675,7 @@ const KPI_INFO = {
     link: ['#/pages', 'Comparar páginas'] },
   conversion: { t: 'Conversão', short: 'Conversão', fmt: pct, val: (k) => k.conversion, pt: (s) => (s.sessions ? s.converted / s.sessions : null),
     what: 'Parte das sessões que clicou no link de conversão configurado para o site (ex.: o botão que leva à ticketeria).',
-    how: (k) => `Sessões com ao menos um clique em link que contém "${esc(site().goal || 'qualquer link externo')}" ÷ total de sessões. No período: ${fmtInt(k.conversions)} de ${fmtInt(k.sessions)} sessões.`,
+    how: (k) => `Sessões com ao menos um clique em link ou botão que contém "${esc(site().goal || 'qualquer link externo')}" ÷ total de sessões. No período: ${fmtInt(k.conversions)} de ${fmtInt(k.sessions)} sessões.`,
     read: 'É o número que mais importa numa landing page. Compare por canal e dispositivo: diferenças grandes mostram onde está o problema (público errado, página lenta no celular, CTA escondido).',
     act: ['Garanta um CTA visível sem rolar (no celular, um botão fixo no rodapé ajuda muito).', 'Canal com conversão muito abaixo da média: revise a promessa do anúncio contra o que a página mostra.', 'Use o Mapa de calor para ver onde as pessoas clicam antes de desistir.'],
     by: ['channels', 'devices', 'landings'], col: 'conv', link: ['#/heatmap', 'Abrir mapa de calor'] },
@@ -810,7 +810,7 @@ async function renderPages(el, alive) {
       <section class="panel">${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>${PAGE_COLS.map(([k, l, t]) => `<th class="sort ${t ? 'n' : ''} ${sk === k ? 'on' : ''}" data-k="${k}">${l}${sk === k ? (dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}<th></th></tr></thead>
       <tbody>${sorted.map((r) => `<tr class="click" data-page="${esc(r.label)}">${PAGE_COLS.map((c) => cell(r, c)).join('')}<td class="n"><a class="btn sm" href="#/sessions?page=${encodeURIComponent(r.label)}" data-stop>Sessões</a></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="empty"><h2>Sem páginas no período</h2>Quando o script receber visitas, as páginas aparecem aqui.</div>'}</section>
-      <p class="muted small">Conversão: views em que a pessoa clicou no link de conversão (${esc(site().goal || 'qualquer link externo')}). Quem converte não conta como rejeição nem como saída. Frustração: views com rage click ou clique sem resposta. Volta rápida: o visitante abriu a página e voltou para a anterior em menos de 10s.</p>`;
+      <p class="muted small">Conversão: views em que a pessoa clicou no link ou botão de conversão (${esc(site().goal || 'qualquer link externo')}). Quem converte não conta como rejeição nem como saída. Frustração: views com rage click ou clique sem resposta. Volta rápida: o visitante abriu a página e voltou para a anterior em menos de 10s.</p>`;
     $$('th.sort', el).forEach((th) => (th.onclick = () => { pageSort = [th.dataset.k, pageSort[0] === th.dataset.k ? -pageSort[1] : -1]; store.set('pageSort', pageSort); draw(); }));
     $$('tr[data-page]', el).forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('[data-stop]')) return; go('#/heatmap?page=' + encodeURIComponent(tr.dataset.page)); }));
   };
@@ -900,7 +900,7 @@ async function renderSettings(el, alive, arg) {
       <form id="sf" class="form-grid">
         <div class="field"><label for="sf-name">Nome</label><input class="inp" id="sf-name" required value="${esc(s.name)}" placeholder="Ex.: Fornalha Tour"></div>
         <div class="field"><label for="sf-dom">Domínios autorizados</label><input class="inp" id="sf-dom" value="${esc((s.domains || []).join(', '))}" placeholder="exemplo.com.br, loja.exemplo.com.br"><span class="hint">Subdomínios entram automaticamente. Deixe vazio para aceitar qualquer domínio.</span></div>
-        <div class="field"><label for="sf-goal">Link de conversão</label><input class="inp" id="sf-goal" value="${esc(s.goal || '')}" placeholder="sympla.com.br, ingresse.com"><span class="hint">Cliques em links que contenham esses textos contam como conversão e não como rejeição. Vazio: qualquer link para fora do site.</span></div>
+        <div class="field"><label for="sf-goal">Link ou botão de conversão</label><input class="inp" id="sf-goal" value="${esc(s.goal || '')}" placeholder="sympla.com.br, ingresse.com ou Iniciar compra"><span class="hint">Cliques em links (endereço) ou botões (texto do botão) que contenham esses textos contam como conversão e não como rejeição. Separe por vírgula. Loja Nuvemshop: <b>Iniciar compra</b> (foi para o checkout) ou <b>add-to-cart</b> (adicionou ao carrinho). Vazio: qualquer link para fora do site.</span></div>
         <div class="field"><label for="sf-goal-l">Nome da conversão</label><input class="inp" id="sf-goal-l" value="${esc(s.goal_label || 'Clicou na ticketeria')}" placeholder="Clicou na ticketeria"><span class="hint">Aparece nos relatórios, na jornada e no funil.</span></div>
         <div class="field"><label for="sf-rs">Sessões gravadas</label><select class="sel" id="sf-rs">${[1, 0.5, 0.25, 0.1, 0].map((v) => `<option value="${v}" ${+s.replay_sample === v ? 'selected' : ''}>${v ? Math.round(v * 100) + '% das sessões' : 'Não gravar (só mapas e métricas)'}</option>`).join('')}</select><span class="hint">Gravar menos sessões economiza armazenamento em sites com muito tráfego.</span></div>
         <div class="field"><label>Privacidade</label><label class="toggle"><input type="checkbox" id="sf-mt" ${s.mask_text ? 'checked' : ''}> Esconder todo o texto das gravações</label><span class="hint">Campos de formulário já são sempre mascarados. Para esconder um trecho específico, adicione a classe <code>rastro-mask</code> no elemento.</span></div>
@@ -940,7 +940,7 @@ async function renderSettings(el, alive, arg) {
         <div class="snippet" id="snip">${esc(snippet(s))}<button class="btn sm" id="copy">${icon('copy')} Copiar</button></div>
         <p class="muted small" style="margin-bottom:0">${s.domains?.length ? 'Aceita dados de: ' + s.domains.map(esc).join(', ') + ' (e subdomínios).' : 'Aceita dados de qualquer domínio. Restrinja em "Editar site" depois de instalar.'}
           Gravando ${Math.round(s.replay_sample * 100)}% das sessões, guardadas por ${s.replay_days} dias.
-          Conversão (${esc(s.goal_label || '')}): clique em ${s.goal ? 'links com ' + esc(s.goal) : 'qualquer link para fora do site'}.
+          Conversão (${esc(s.goal_label || '')}): clique em ${s.goal ? 'links ou botões com ' + esc(s.goal) : 'qualquer link para fora do site'}.
           ${s.last_seen ? `Última visita recebida: ${fmtDate(s.last_seen).toLowerCase()}.` : '<b>Ainda não recebemos nenhuma visita.</b> Depois de instalar, abra o site numa aba anônima e volte aqui.'}</p>
       </section>
       <section class="panel">

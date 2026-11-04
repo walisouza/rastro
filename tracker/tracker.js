@@ -122,6 +122,8 @@ import { gzipSync, strToU8 } from 'fflate';
   function label(z) {
     if (cfg.mt) return z.tagName.toLowerCase();
     var tag = z.tagName;
+    // botão de formulário (ex.: "Comprar", "Iniciar compra" da Nuvemshop): o texto é o value
+    if (tag === 'INPUT' && /^(submit|button|reset)$/i.test(z.type)) return (z.value || z.getAttribute('aria-label') || z.name || 'botão').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return (z.getAttribute('aria-label') || z.getAttribute('placeholder') || z.name || tag.toLowerCase()).slice(0, 80);
     if (tag === 'IMG') return ('img: ' + (z.alt || (z.src || '').split('/').pop())).slice(0, 80);
     var t = z.getAttribute('aria-label') || z.innerText || z.textContent || z.getAttribute('title') || '';
@@ -174,6 +176,16 @@ import { gzipSync, strToU8 } from 'fflate';
       var out = 0;
       try { out = new URL(link.href, location.href).hostname !== location.hostname ? 1 : 0; } catch (err) {}
       ev.m = { href: link.href.slice(0, 500), out: String(out) };
+    } else {
+      // botões (sem link): guarda o texto e o "componente" para usar como conversão em lojas
+      // (ex.: Nuvemshop "Comprar" = data-component="product.add-to-cart", "Iniciar compra" = cart.checkout-button)
+      var btn = t.closest('button,input[type=submit],input[type=button],[role=button]');
+      if (btn) {
+        var bt = cfg.mt ? '' : (btn.tagName === 'INPUT' ? btn.value : (btn.innerText || btn.textContent || btn.getAttribute('aria-label') || ''))
+          .replace(/\s+/g, ' ').trim().slice(0, 80);
+        var comp = (btn.getAttribute('data-component') || btn.getAttribute('data-store') || btn.getAttribute('data-action') || '').slice(0, 80);
+        if (bt || comp) ev.m = { btn: bt, comp: comp };
+      }
     }
     push(ev);
     if (ev.m && ev.m.out === '1') setTimeout(function () { flushEvents(true); }, 0); // saindo do site (ex.: ticketeria): envia já

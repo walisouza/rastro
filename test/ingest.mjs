@@ -5,7 +5,9 @@ await db.exec('create extension if not exists pgcrypto').catch(() => {});
 for (const s of SCHEMA) await db.exec(s);
 const site = (await db.query(`insert into hm_sites (name) values ('t') returning id`)).rows[0].id;
 const ing = (p) => db.query('select hm_ingest($1::jsonb, $2::uuid) r', [JSON.stringify(p), site]).then((r) => r.rows[0].r);
-const D = (iso) => Date.parse(iso);
+// datas do teste deslocadas em dias inteiros até hoje (o banco ignora relógio do cliente com mais de 1 dia de diferença)
+const SHIFT = Math.floor((Date.now() - Date.parse('2026-11-02T14:03:00-03:00')) / 864e5) * 864e5;
+const D = (iso) => Date.parse(iso) + SHIFT;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + m); if (!c) fails++; };
 const uuid = () => crypto.randomUUID();
 const sess = (vid, start, now, newFlag) => ({ id: uuid(), vid, new: newFlag, ts: D(start), now: D(now), dev: 'mobile', br: 'Instagram', os: 'iOS', utm: {}, lp: '/home' });
