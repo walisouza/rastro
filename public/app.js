@@ -70,6 +70,7 @@ export const ICON = {
   desktop: '<path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10z"/><path d="M7 20h10"/><path d="M9 16v4"/><path d="M15 16v4"/>',
   mobile: '<path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14z"/><path d="M11 4h2"/><path d="M12 17v.01"/>',
   tablet: '<path d="M5 4a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1v-16z"/><path d="M11 17a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/>',
+  download: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/>',
   copy: '<path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
   play: '<path d="M7 4v16l13 -8z"/>',
   back: '<path d="M15 6l-6 6l6 6"/>',
@@ -943,6 +944,11 @@ async function renderSettings(el, alive, arg) {
           Conversão (${esc(s.goal_label || '')}): clique em ${s.goal ? 'links ou botões com ' + esc(s.goal) : 'qualquer link para fora do site'}.
           ${s.last_seen ? `Última visita recebida: ${fmtDate(s.last_seen).toLowerCase()}.` : '<b>Ainda não recebemos nenhuma visita.</b> Depois de instalar, abra o site numa aba anônima e volte aqui.'}</p>
       </section>
+      <section class="panel" style="margin-bottom:16px">
+        <div class="panel-head"><h2>Backup</h2><button class="btn sm" id="bk">${icon('download')} Baixar backup dos dados</button></div>
+        <p style="margin-top:0" class="muted">Baixa um arquivo com tudo o que o Rastro guarda deste site: sessões, páginas vistas, cliques e a lista das gravações. Faça antes de reduzir o tempo de guarda em "Editar site". As gravações em si (vídeos das sessões) são grandes demais para o navegador: para elas, rode <code>npm run backup</code> na pasta do Rastro no computador.</p>
+        <p class="muted small" id="bk-st" style="margin-bottom:0"></p>
+      </section>
       <section class="panel">
         <div class="panel-head"><h2>Agrupamento de páginas</h2></div>
         <p style="margin-top:0" class="muted">Junte URLs parecidas numa só página nos relatórios. Por exemplo, todos os <code>/produto/...</code> como "Produto". A primeira regra que combinar vale.</p>
@@ -957,6 +963,33 @@ async function renderSettings(el, alive, arg) {
         </form>
       </section>`;
     $('#edit').onclick = () => siteForm(s);
+    $('#bk').onclick = async () => {
+      const btn = $('#bk'), st = $('#bk-st');
+      btn.disabled = true;
+      try {
+        const info = await api('export', { site: s.id, part: 'site' });
+        const out = { rastro_backup: 1, exported_at: new Date().toISOString(), ...info };
+        for (const part of ['sessions', 'pageviews', 'events', 'replays']) {
+          out[part] = [];
+          let after = '';
+          do {
+            const page = await api('export', { site: s.id, part, limit: 5000, ...(after ? { after } : {}) });
+            for (const r of page.rows) out[part].push(r);
+            after = page.next;
+            st.textContent = `Baixando ${({ sessions: 'sessões', pageviews: 'páginas vistas', events: 'cliques e eventos', replays: 'lista de gravações' })[part]}: ${fmtInt(out[part].length)} de ${fmtInt(info.counts[part])}`;
+          } while (after);
+        }
+        const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `rastro-backup-${s.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').toLowerCase()}-${new Date().toLocaleDateString('sv-SE')}.json`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        st.textContent = `Backup baixado: ${fmtInt(out.sessions.length)} sessões, ${fmtInt(out.events.length)} eventos (${(blob.size / 1048576).toFixed(1)} MB).`;
+        toast('Backup baixado');
+      } catch (e) { st.textContent = 'Não deu para baixar: ' + (e.message || e); }
+      finally { btn.disabled = false; }
+    };
     $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(snippet(s)); toast('Script copiado'); } catch { toast('Selecione e copie manualmente'); } };
     $('#gf').onsubmit = async (e) => {
       e.preventDefault();

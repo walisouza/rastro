@@ -4,7 +4,8 @@
   "description": "Rastro — heatmaps, session replay e jornada do usuário",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/e2e.mjs"
+    "test": "node test/e2e.mjs",
+    "backup": "node scripts/backup.mjs"
   },
   "author": "",
   "license": "ISC",
