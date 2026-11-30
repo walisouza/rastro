@@ -2,6 +2,7 @@
 import { renderHeatmap } from './heatmap.js';
 import { renderJourney, renderFunnel } from './journey.js';
 import { renderReplay } from './replay.js';
+import { renderSeo } from './seo.js';
 
 // ================================================================ estado
 const store = {
@@ -94,6 +95,7 @@ export const ICON = {
 };
 // versões preenchidas (Tabler filled); onde não existe, usa a outline acima
 export const ICON_F = {
+  seo: '<path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z"/>',
   overview: '<path d="M9 3a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zm0 12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zm10 -4a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zm0 -8a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2z"/>',
   pages: '<path d="M12 2l.117 .007a1 1 0 0 1 .876 .876l.007 .117v4l.005 .15a2 2 0 0 0 1.838 1.844l.157 .006h4l.117 .007a1 1 0 0 1 .876 .876l.007 .117v9a3 3 0 0 1 -2.824 2.995l-.176 .005h-10a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-14a3 3 0 0 1 2.824 -2.995l.176 -.005h5z"/><path d="M19 7h-4l-.001 -4.001z"/>',
   heatmap: '<path d="M10 2c0 -.88 1.056 -1.331 1.692 -.722c1.958 1.876 3.096 5.995 1.75 9.12l-.08 .174l.012 .003c.625 .133 1.203 -.43 2.303 -2.173l.14 -.224a1 1 0 0 1 1.582 -.153c1.334 1.435 2.601 4.377 2.601 6.27c0 4.265 -3.591 7.705 -8 7.705s-8 -3.44 -8 -7.706c0 -2.252 1.022 -4.716 2.632 -6.301l.605 -.589c.241 -.236 .434 -.43 .618 -.624c1.43 -1.512 2.145 -2.924 2.145 -4.78"/>',
@@ -122,6 +124,7 @@ export const ICON_F = {
   sideClose: '<path d="M18 3a3 3 0 0 1 2.995 2.824l.005 .176v12a3 3 0 0 1 -2.824 2.995l-.176 .005h-12a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-12a3 3 0 0 1 2.824 -2.995l.176 -.005h12zm0 2h-9v14h9a1 1 0 0 0 .993 -.883l.007 -.117v-12a1 1 0 0 0 -.883 -.993l-.117 -.007zm-2.293 4.293a1 1 0 0 1 .083 1.32l-.083 .094l-1.292 1.293l1.292 1.293a1 1 0 0 1 .083 1.32l-.083 .094a1 1 0 0 1 -1.32 .083l-.094 -.083l-2 -2a1 1 0 0 1 -.083 -1.32l.083 -.094l2 -2a1 1 0 0 1 1.414 0z"/>',
   sideOpen: '<path d="M18 3a3 3 0 0 1 2.995 2.824l.005 .176v12a3 3 0 0 1 -2.824 2.995l-.176 .005h-12a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-12a3 3 0 0 1 2.824 -2.995l.176 -.005h12zm0 2h-9v14h9a1 1 0 0 0 .993 -.883l.007 -.117v-12a1 1 0 0 0 -.883 -.993l-.117 -.007zm-4.387 4.21l.094 .083l2 2a1 1 0 0 1 .083 1.32l-.083 .094l-2 2a1 1 0 0 1 -1.497 -1.32l.083 -.094l1.292 -1.293l-1.292 -1.293a1 1 0 0 1 -.083 -1.32l.083 -.094a1 1 0 0 1 1.32 -.083z"/>',
 };
+ICON.external = '<path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/>';
 ICON.logout = ICON.exit; // "Sair" usa a seta de logout (outline)
 export const icon = (k, cls = '') => (ICON_F[k]
   ? `<svg class="${cls}" data-i="${k}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON_F[k]}</svg>`
@@ -190,12 +193,12 @@ function renderLogin(msg = '') {
 
 // ================================================================ shell
 const NAV = [
-  ['#', 'Relatórios'], ['overview', 'Visão geral'], ['pages', 'Páginas'],
+  ['#', 'Relatórios'], ['overview', 'Visão geral'], ['pages', 'Páginas'], ['seo', 'Pós-lançamento'],
   ['#', 'Comportamento'], ['heatmap', 'Mapa de calor'], ['journey', 'Jornada'], ['funnel', 'Funil'], ['sessions', 'Sessões'],
   ['#', 'Conta'], ['settings', 'Sites e instalação'],
 ];
 const TABS = [['overview', 'Início'], ['heatmap', 'Calor'], ['journey', 'Jornada'], ['sessions', 'Sessões']];
-const TITLES = { overview: 'Visão geral', kpi: 'Indicador', pages: 'Páginas', heatmap: 'Mapa de calor', journey: 'Jornada', funnel: 'Funil', sessions: 'Sessões', session: 'Sessão', settings: 'Sites' };
+const TITLES = { overview: 'Visão geral', kpi: 'Indicador', pages: 'Páginas', heatmap: 'Mapa de calor', journey: 'Jornada', funnel: 'Funil', sessions: 'Sessões', session: 'Sessão', settings: 'Sites', seo: 'Pós-lançamento' };
 function renderShell() {
   document.getElementById('app').innerHTML = `
   <div class="shell ${store.get('rail', false) ? 'collapsed' : ''}" id="shell">
@@ -212,7 +215,7 @@ function renderShell() {
     </div>
     <nav class="tabbar" aria-label="Navegação">${TABS.map(([k, l]) => `<a href="#/${k}" data-k="${k}">${icon(k)}<span>${l}</span></a>`).join('')}<button id="m-more" data-k="more">${icon('more')}<span>Mais</span></button></nav>
     <div class="sheet-bg" id="sheet" hidden><div class="sheet" role="dialog" aria-label="Mais opções"><i class="grab"></i>
-      ${[['pages', 'Páginas'], ['funnel', 'Funil'], ['settings', 'Sites e instalação']].map(([k, l]) => `<a href="#/${k}" data-k="${k}">${icon(k)}<span>${l}</span></a>`).join('')}
+      ${[['pages', 'Páginas'], ['seo', 'Pós-lançamento'], ['funnel', 'Funil'], ['settings', 'Sites e instalação']].map(([k, l]) => `<a href="#/${k}" data-k="${k}">${icon(k)}<span>${l}</span></a>`).join('')}
       <button id="s-theme">${themeIco()}<span class="th-to-light">Modo claro</span><span class="th-to-dark">Modo escuro</span></button><button id="s-out">${icon('logout')}<span>Sair</span></button></div></div>
   </div>
   <div class="oc-bg" id="oc" hidden><aside class="oc" role="dialog" aria-modal="true" aria-labelledby="oc-t">
@@ -251,6 +254,11 @@ function renderTopbar(view) {
     <div class="grow"></div>
     <div id="sync">${syncHtml}</div>
     <button class="btn sm ghost" id="sync-b" title="Traz as visitas mais recentes para os relatórios">${icon('refresh')}<span>Atualizar dados</span></button>`;
+  // pós-lançamento olha o site de fora: período, dispositivo e sincronização não se aplicam
+  if (view === 'seo') {
+    ['#f-range', '#f-dev', '#sync', '#sync-b'].forEach((k) => { const x = $(k, tb); if (x) x.hidden = true; });
+    const grp = $('#f-grp', tb)?.closest('label'); if (grp) grp.hidden = true;
+  }
   $('#sync-b').onclick = () => syncData(true);
   $('#f-site').onchange = (e) => { S.siteId = e.target.value; store.set('site', S.siteId); loadGroupsCount().then(route); };
   $('#f-range').onchange = (e) => { S.range = e.target.value; store.set('range', S.range); route(); };
@@ -446,7 +454,7 @@ async function route() {
   hideTip();
   const { view, arg, q } = parseHash();
   $$('.nav a, .tabbar a, .sheet a').forEach((a) => a.classList.toggle('on', a.dataset.k === view || (view === 'session' && a.dataset.k === 'sessions')));
-  const more = $('#m-more'); if (more) more.classList.toggle('on', ['pages', 'funnel', 'settings'].includes(view));
+  const more = $('#m-more'); if (more) more.classList.toggle('on', ['pages', 'seo', 'funnel', 'settings'].includes(view));
   if ($('#appbar-t')) $('#appbar-t').textContent = TITLES[view] || '';
   renderTopbar(view);
   const el = $('#view');
@@ -467,6 +475,7 @@ async function route() {
       case 'heatmap': await renderHeatmap(el, alive, q); break;
       case 'journey': await renderJourney(el, alive, q); break;
       case 'funnel': await renderFunnel(el, alive); break;
+      case 'seo': await renderSeo(el, alive); break;
       case 'sessions': await renderSessions(el, alive, q); break;
       case 'session': await renderReplay(el, alive, arg); break;
       case 'settings': await renderSettings(el, alive, arg); break;
@@ -903,9 +912,9 @@ async function renderSettings(el, alive, arg) {
         <div class="field"><label for="sf-dom">Domínios autorizados</label><input class="inp" id="sf-dom" value="${esc((s.domains || []).join(', '))}" placeholder="exemplo.com.br, loja.exemplo.com.br"><span class="hint">Subdomínios entram automaticamente. Deixe vazio para aceitar qualquer domínio.</span></div>
         <div class="field"><label for="sf-goal">Link ou botão de conversão</label><input class="inp" id="sf-goal" value="${esc(s.goal || '')}" placeholder="sympla.com.br, ingresse.com ou Iniciar compra"><span class="hint">Cliques em links (endereço) ou botões (texto do botão) que contenham esses textos contam como conversão e não como rejeição. Separe por vírgula. Loja Nuvemshop: <b>Iniciar compra</b> (foi para o checkout) ou <b>add-to-cart</b> (adicionou ao carrinho). Vazio: qualquer link para fora do site.</span></div>
         <div class="field"><label for="sf-goal-l">Nome da conversão</label><input class="inp" id="sf-goal-l" value="${esc(s.goal_label || 'Clicou na ticketeria')}" placeholder="Clicou na ticketeria"><span class="hint">Aparece nos relatórios, na jornada e no funil.</span></div>
-        <div class="field"><label for="sf-rs">Sessões gravadas</label><select class="sel" id="sf-rs">${[1, 0.5, 0.25, 0.1, 0].map((v) => `<option value="${v}" ${+s.replay_sample === v ? 'selected' : ''}>${v ? Math.round(v * 100) + '% das sessões' : 'Não gravar (só mapas e métricas)'}</option>`).join('')}</select><span class="hint">Gravar menos sessões economiza armazenamento em sites com muito tráfego.</span></div>
+        <div class="field"><label for="sf-rs">Sessões gravadas</label><select class="sel" id="sf-rs">${[1, 0.5, 0.25, 0.2, 0.1, 0].map((v) => `<option value="${v}" ${+s.replay_sample === v ? 'selected' : ''}>${v ? Math.round(v * 100) + '% das sessões' : 'Não gravar (só mapas e métricas)'}</option>`).join('')}</select><span class="hint">Gravar menos sessões economiza armazenamento em sites com muito tráfego.</span></div>
         <div class="field"><label>Privacidade</label><label class="toggle"><input type="checkbox" id="sf-mt" ${s.mask_text ? 'checked' : ''}> Esconder todo o texto das gravações</label><span class="hint">Campos de formulário já são sempre mascarados. Para esconder um trecho específico, adicione a classe <code>rastro-mask</code> no elemento.</span></div>
-        <div class="field"><label for="sf-rd">Guardar gravações por</label><select class="sel" id="sf-rd">${[7, 15, 30, 60, 90].map((v) => `<option value="${v}" ${+s.replay_days === v ? 'selected' : ''}>${v} dias</option>`).join('')}</select></div>
+        <div class="field"><label for="sf-rd">Guardar gravações por</label><select class="sel" id="sf-rd">${[3, 7, 15, 30, 60, 90].map((v) => `<option value="${v}" ${+s.replay_days === v ? 'selected' : ''}>${v} dias</option>`).join('')}</select></div>
         <div class="field"><label for="sf-dd">Guardar métricas por</label><select class="sel" id="sf-dd">${[90, 180, 365, 730].map((v) => `<option value="${v}" ${+s.data_days === v ? 'selected' : ''}>${v < 365 ? v + ' dias' : v / 365 + (v > 365 ? ' anos' : ' ano')}</option>`).join('')}</select></div>
         <div class="full" style="display:flex;gap:8px;justify-content:space-between">
           <div style="display:flex;gap:8px"><button class="btn primary" type="submit">${isNew ? 'Criar site' : 'Salvar alterações'}</button>${isNew && S.sites.length ? '<button class="btn ghost" type="button" id="sf-cancel">Cancelar</button>' : ''}</div>

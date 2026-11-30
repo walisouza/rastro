@@ -702,3 +702,37 @@ h1 { font-weight: 600; letter-spacing: -.03em; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ================================================================ pós-lançamento (checklist SEO) */
+.seo-score { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-bottom: 14px; }
+.seo-n { font-family: var(--font-display); line-height: 1; letter-spacing: -.045em; }
+.seo-n b { font-size: 56px; font-weight: 500; }
+.seo-n span { font-size: 24px; color: var(--muted); margin-left: 2px; }
+.seo-bar { flex: 1; min-width: 220px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+.seo-bar .seg { height: 12px; border-radius: 999px; background: var(--line-2); }
+.seo-bar .seg.good { background: var(--good); } .seo-bar .seg.warn { background: var(--warn-fill); } .seo-bar .seg.bad { background: var(--bad); }
+.seo-list { padding: 0; overflow: hidden; margin-bottom: 14px; }
+.seo-item { display: flex; gap: 18px; padding: 20px 22px; border-top: 1px solid var(--line-2); }
+.seo-item:first-child { border-top: 0; }
+.seo-num { font-family: var(--font-display); font-size: 30px; font-weight: 600; letter-spacing: -.04em; line-height: 1; min-width: 44px; color: var(--muted); }
+.seo-item.good .seo-num { color: var(--good); } .seo-item.warn .seo-num { color: var(--warn); } .seo-item.bad .seo-num { color: var(--bad); }
+.seo-body { flex: 1; min-width: 0; }
+.seo-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seo-top h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.seo-body p { margin: 6px 0 0; color: var(--ink-2); max-width: 80ch; }
+.seo-kind { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+.badge.todo { background: var(--line-2); color: var(--muted); }
+.seo-act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.seo-kw { display: flex; gap: 8px; align-items: center; }
+.seo-kw .inp { width: 260px; max-width: 60vw; height: 32px; }
+.seo-pages { margin-top: 12px; }
+.seo-pages summary { cursor: pointer; color: var(--accent-text, var(--ink-2)); font-size: 13.5px; }
+.seo-pages .tbl td { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seo-pages .tbl td:last-child { white-space: normal; }
+.seo-link { margin-top: 10px; }
+@media (max-width: 640px) { .seo-item { gap: 12px; padding: 16px; } .seo-num { font-size: 22px; min-width: 30px; } .seo-n b { font-size: 44px; } }
+.seo-sp { flex-basis: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seo-sp[hidden] { display: none; }
+.seo-sp #seo-sp-msg { flex-basis: 100%; }
+.seo-sp label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.seo-sp .inp { width: 72px; height: 32px; }
