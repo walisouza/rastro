@@ -170,24 +170,28 @@ export const baseParams = (extra = {}) => ({
 // ================================================================ auth
 function logout() { S.token = null; store.set('token', null); renderLogin(); }
 
-function renderLogin(msg = '') {
+function renderLogin(msg = '', email = store.get('email') || '') {
   document.getElementById('app').innerHTML = `
   <div class="login">
     <form id="lf">
       <div class="brand"><span class="brand-mark"></span><span>Rastro</span></div>
       <p>Mapas de calor, gravações de sessão e jornada dos visitantes dos seus sites.</p>
-      <div class="field"><label for="pw">Senha</label><input class="inp" id="pw" type="password" autocomplete="current-password" required autofocus></div>
+      <div class="field"><label for="em">E-mail</label><input class="inp" id="em" type="email" autocomplete="username" value="${esc(email)}" ${email ? '' : 'autofocus'}></div>
+      <div class="field"><label for="pw">Senha</label><input class="inp" id="pw" type="password" autocomplete="current-password" required ${email ? 'autofocus' : ''}></div>
       ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
       <button class="btn primary" type="submit">Entrar</button>
     </form>
   </div>`;
+  (email ? $('#pw') : $('#em')).focus();
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
     const b = e.submitter; b.disabled = true;
     try {
-      const { token } = await api('login', {}, { method: 'POST', body: { password: $('#pw').value } });
+      const email = $('#em').value.trim();
+      const { token } = await api('login', {}, { method: 'POST', body: { email, password: $('#pw').value } });
+      if (email) store.set('email', email);
       S.token = token; store.set('token', token); boot();
-    } catch (er) { renderLogin(er.message); }
+    } catch (er) { renderLogin(er.message, $('#em').value.trim()); }
   };
 }
 
