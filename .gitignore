@@ -2,3 +2,5 @@ node_modules/
 .netlify/
 *.log
 supabase/.temp/
+.DS_Store
+.rollback/

@@ -1,0 +1,65 @@
+# Deploy automático: a cada push na main, atualiza o Rastro no servidor (cPanel/Passenger) por SSH.
+# Secrets do repositório (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST         endereço do servidor
+#   DEPLOY_PORT         porta do SSH
+#   DEPLOY_USER         usuário da conta cPanel do Rastro
+#   DEPLOY_KEY          chave privada SSH só para o deploy (a pública fica em ~/.ssh/authorized_keys da conta)
+#   DEPLOY_KNOWN_HOSTS  saída de: ssh-keyscan -p <porta> <servidor>
+#   DEPLOY_PATH         pasta do Rastro no servidor (ex.: /home/rastro/rastro)
+# Sem os secrets, o job só avisa e termina sem erro.
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: deploy
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_SECRETS: ${{ secrets.DEPLOY_HOST != '' && secrets.DEPLOY_KEY != '' }}
+    steps:
+      - name: Sem secrets de deploy
+        if: env.HAS_SECRETS != 'true'
+        run: echo "Secrets DEPLOY_* não configurados; deploy pulado."
+      - if: env.HAS_SECRETS == 'true'
+        uses: actions/checkout@v4
+      - if: env.HAS_SECRETS == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Testes
+        if: env.HAS_SECRETS == 'true'
+        run: |
+          npm ci
+          node test/cleanup.mjs
+          node test/seo.mjs
+          node test/store-fs.mjs
+      - name: Publicar no servidor
+        if: env.HAS_SECRETS == 'true'
+        env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          DIR: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -p "${PORT:-22}" -o StrictHostKeyChecking=yes "$USER@$HOST" "DIR='$DIR' bash -s" <<'REMOTE'
+          set -euo pipefail
+          # Node do cPanel (EasyApache): fica em /opt/cpanel/ea-nodejsNN/bin, fora do PATH do SSH
+          for d in /opt/cpanel/ea-nodejs*/bin; do [ -d "$d" ] && PATH="$d:$PATH"; done
+          cd "$DIR"
+          git fetch --quiet origin main
+          git reset --hard --quiet origin/main
+          npm ci --omit=dev --no-audit --no-fund
+          mkdir -p tmp && touch tmp/restart.txt
+          echo "publicado: $(git log -1 --format='%h %s')"
+          REMOTE
