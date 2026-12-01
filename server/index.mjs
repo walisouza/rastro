@@ -1,7 +1,7 @@
 // Rastro — servidor de produção em Node (cPanel/Passenger, VPS ou qualquer host com Node 20+).
 // Entrega no mesmo endereço: /api/* (lib/api.mjs), o painel (public/) e o script t.js.
 // Variáveis: DATABASE_URL (Postgres), HM_PASSWORD, HM_SECRET, HM_BLOB_DIR (pasta das gravações),
-//            RASTRO_READ_KEY e PAGESPEED_KEY (opcionais), PORT (o Passenger define sozinho).
+//            RASTRO_READ_KEY e PAGESPEED_KEY (opcionais), PORT (o Passenger define sozinho), HOST (ex.: 127.0.0.1).
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
@@ -62,5 +62,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const port = Number(process.env.PORT) || 3000;
-server.listen(port, () => console.log(`[rastro] no ar na porta ${port}`));
+// HOST=127.0.0.1 deixa o Rastro só para o próprio servidor (o Apache faz o proxy); sem HOST, escuta em todas as interfaces
+const host = process.env.HOST || undefined;
+server.listen(port, host, () => console.log(`[rastro] no ar em ${host || '*'}:${port}`));
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));
