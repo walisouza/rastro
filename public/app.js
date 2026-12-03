@@ -170,12 +170,39 @@ export const baseParams = (extra = {}) => ({
 // ================================================================ auth
 function logout() { S.token = null; store.set('token', null); renderLogin(); }
 
+// login com Google (Auth0): o servidor diz se está ligado; a volta chega como ?auth=<código> ou ?auth_error=<motivo>
+let GOOGLE = false;
+const AUTH_ERR = {
+  negado: 'Login com Google cancelado.',
+  expirado: 'O login com Google expirou. Tente de novo.',
+  falhou: 'Não deu para confirmar o login com o Google. Tente de novo.',
+  'sem-email': 'Essa conta Google não tem e-mail confirmado.',
+  'nao-admin': 'Essa conta Google não tem acesso ao Rastro. Peça para cadastrarem o seu e-mail como admin.',
+  'sem-admins': 'Nenhum admin cadastrado ainda: entre com a senha do painel.',
+  ocupado: 'Muitas tentativas de login agora. Espere um minuto.',
+};
+async function authReturn() {
+  const qp = new URLSearchParams(location.search);
+  if (!qp.has('auth') && !qp.has('auth_error')) return '';
+  history.replaceState(null, '', location.pathname + location.hash); // tira o código da barra de endereço
+  if (qp.has('auth_error')) return AUTH_ERR[qp.get('auth_error')] || 'Não deu para entrar com o Google.';
+  try {
+    const { token, email } = await api('login', {}, { method: 'POST', body: { code: qp.get('auth') } });
+    if (email) store.set('email', email);
+    S.token = token; store.set('token', token);
+    return '';
+  } catch (e) { return e.message; }
+}
+const G_ICON = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>`;
+
 function renderLogin(msg = '', email = store.get('email') || '') {
   document.getElementById('app').innerHTML = `
   <div class="login">
     <form id="lf">
       <div class="brand"><span class="brand-mark"></span><span>Rastro</span></div>
       <p>Mapas de calor, gravações de sessão e jornada dos visitantes dos seus sites.</p>
+      ${GOOGLE ? `<a class="btn google" href="${API_BASE}/auth/google">${G_ICON}<span>Entrar com Google</span></a>
+      <div class="or"><span>ou com e-mail e senha</span></div>` : ''}
       <div class="field"><label for="em">E-mail</label><input class="inp" id="em" type="email" autocomplete="username" value="${esc(email)}" ${email ? '' : 'autofocus'}></div>
       <div class="field"><label for="pw">Senha</label><input class="inp" id="pw" type="password" autocomplete="current-password" required ${email ? 'autofocus' : ''}></div>
       ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
@@ -499,7 +526,9 @@ window.addEventListener('hashchange', route);
 async function boot() {
   document.documentElement.dataset.theme = store.get('theme', null) || 'dark';
   syncThemeColor();
-  if (!S.token) { renderLogin(); hideSplash(); return; }
+  const health = api('health').then((h) => { GOOGLE = !!h.google; }).catch(() => {});
+  const authMsg = await authReturn();
+  if (!S.token) { await health; renderLogin(authMsg); hideSplash(); return; }
   renderShell();
   try {
     const { rows } = await api('sites');

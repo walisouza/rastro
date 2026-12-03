@@ -1,6 +1,7 @@
 // Rastro — servidor de produção em Node (cPanel/Passenger, VPS ou qualquer host com Node 20+).
 // Entrega no mesmo endereço: /api/* (lib/api.mjs), o painel (public/) e o script t.js.
 // Variáveis: DATABASE_URL (Postgres), HM_PASSWORD, HM_SECRET, HM_BLOB_DIR (pasta das gravações),
+//            AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_CLIENT_SECRET e RASTRO_PUBLIC_URL (login com Google, opcional),
 //            RASTRO_READ_KEY e PAGESPEED_KEY (opcionais), PORT (o Passenger define sozinho), HOST (ex.: 127.0.0.1).
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';

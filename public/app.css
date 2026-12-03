@@ -212,6 +212,10 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
   radial-gradient(640px 460px at 8% 92%, rgba(229, 88, 18, .10), transparent 70%), var(--bg); }
 .login form { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 28px; padding: 32px; }
 .login .btn.primary { height: 44px; justify-content: center; }
+.login .btn.google { height: 44px; justify-content: center; gap: 10px; }
+.login .btn.google svg { width: 18px; height: 18px; }
+.login .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.login .or::before, .login .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .login .brand { color: var(--ink); padding: 0 0 8px; font-size: 28px; }
 .login p { margin: 0 0 6px; color: var(--muted); }
 
