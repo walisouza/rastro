@@ -1,6 +1,7 @@
 // Admins do painel (login por e-mail + senha). Roda no servidor, com o DATABASE_URL do Rastro:
 //   set -a; . ~/rastro.env; set +a
-//   npm run users -- add <email>      cria o admin ou troca a senha dele (a senha é pedida sem aparecer na tela)
+//   npm run users -- add <email>      cria o admin ou troca a senha dele (a senha é pedida sem aparecer na tela);
+//                                     também serve para aprovar como admin quem pediu acesso pelo Auth0
 //   npm run users -- remove <email>   remove (as sessões dele caem em até 30 s)
 //   npm run users -- list
 // Com pelo menos um admin cadastrado, a senha única (HM_PASSWORD) deixa de abrir o painel.
@@ -46,7 +47,8 @@ try {
   } else if (cmd === 'list') {
     const rows = await listUsers();
     if (!rows.length) console.log('nenhum admin cadastrado (o painel abre com a senha única HM_PASSWORD)');
-    for (const r of rows) console.log(`${r.email}  (criado ${new Date(r.created_at).toISOString().slice(0, 10)}, senha de ${new Date(r.updated_at).toISOString().slice(0, 10)})`);
+    const ST = { pending: 'aguardando aprovação', active: 'ativo', blocked: 'recusado' };
+    for (const r of rows) console.log(`${r.email}  ${ST[r.status] || r.status}, ${r.role === 'admin' ? 'admin' : 'membro'}${r.has_password ? ', com senha local' : ''}${r.provider ? ', via ' + r.provider : ''}  (criado ${new Date(r.created_at).toISOString().slice(0, 10)})`);
   } else {
     die('Uso: npm run users -- add <email> | remove <email> | list');
   }

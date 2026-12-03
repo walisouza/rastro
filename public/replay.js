@@ -46,7 +46,7 @@ export async function renderReplay(el, alive, id) {
           <div class="panel-head"><h2>Linha do tempo</h2><label class="toggle small"><input type="checkbox" id="only-sig"> Só problemas</label></div>
           <div class="timeline" id="tl"></div>
         </section>
-        <div style="margin-top:12px;text-align:right"><button class="btn sm ghost danger" id="del">${icon('trash')} Excluir sessão</button></div>
+        <div style="margin-top:12px;text-align:right"><button class="btn sm ghost danger admin-only" id="del">${icon('trash')} Excluir sessão</button></div>
       </aside>
     </div>`;
   const nav = (x) => x && go('#/session/' + x);

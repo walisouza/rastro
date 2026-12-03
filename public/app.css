@@ -212,10 +212,33 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
   radial-gradient(640px 460px at 8% 92%, rgba(229, 88, 18, .10), transparent 70%), var(--bg); }
 .login form { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 28px; padding: 32px; }
 .login .btn.primary { height: 44px; justify-content: center; }
-.login .btn.google { height: 44px; justify-content: center; gap: 10px; }
-.login .btn.google svg { width: 18px; height: 18px; }
-.login .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
-.login .or::before, .login .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.login .btn.sso { height: 44px; justify-content: center; gap: 10px; }
+.login .btn.sso svg { width: 18px; height: 18px; }
+.login .signup { margin: 0; color: var(--muted); text-align: center; }
+.login details.local { border-top: 1px solid var(--line); padding-top: 12px; }
+.login details.local summary { cursor: pointer; color: var(--muted); font-size: 13px; text-align: center; list-style: none; }
+.login details.local summary::-webkit-details-marker { display: none; }
+.login details.local summary::after { content: " ▾"; }
+.login details.local[open] summary::after { content: " ▴"; }
+.login .local-b { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.login .local-b .btn.primary { width: 100%; }
+.note-ok { background: var(--good-soft); color: var(--good); padding: 11px 16px; border-radius: var(--r-m); }
+.nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--hot); color: #0b0b0c; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; }
+.collapsed .nav-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+.tbl td.acts { white-space: nowrap; }
+.tbl td.acts .btn + .btn { margin-left: 6px; }
+.is-member .admin-only { display: none !important; }
+@media (max-width: 640px) {
+  .tbl.acc thead { display: none; }
+  .tbl.acc, .tbl.acc tbody, .tbl.acc tr, .tbl.acc td { display: block; width: 100%; }
+  .tbl.acc tr { padding: 12px 0; border-bottom: 1px solid var(--line-2); }
+  .tbl.acc tr:last-child { border-bottom: 0; }
+  .tbl.acc td { padding: 3px 0; border: 0; text-align: left; }
+  .tbl.acc td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); font-size: 13px; }
+  .tbl.acc td.acts { padding-top: 10px; white-space: normal; display: flex; gap: 8px; flex-wrap: wrap; }
+  .tbl.acc td.acts:empty { display: none; }
+  .tbl.acc td.acts .btn + .btn { margin-left: 0; }
+}
 .login .brand { color: var(--ink); padding: 0 0 8px; font-size: 28px; }
 .login p { margin: 0 0 6px; color: var(--muted); }
 
