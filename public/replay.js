@@ -8,6 +8,42 @@ function isGoalHref(m, goal) {
   return pats.length ? pats.some((p) => m.href.toLowerCase().includes(p)) : m.out === '1';
 }
 
+const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
+
+// Páginas da gravação: cada página começa num Meta (4) seguido do retrato completo (2). Liga cada uma à
+// página vista (pageview) que começou logo antes, para mostrar título e endereço no player.
+export function pageMarks(events, pageviews) {
+  const pvs = [...pageviews].map((p) => ({ ...p, t: new Date(p.ts).getTime() })).sort((a, b) => a.t - b.t);
+  const marks = [];
+  for (const e of events) {
+    if (e.type !== 4) continue;
+    let pv = null;
+    for (const p of pvs) { if (p.t <= e.timestamp + 2000) pv = p; else break; }
+    const href = e.data?.href || pv?.url || '';
+    const key = pv ? pv.id : href;
+    if (marks.length && marks[marks.length - 1].key === key) continue; // novo retrato da mesma página
+    marks.push({ key, ts: e.timestamp, pv, href, host: hostOf(href), path: pv?.path || (() => { try { return new URL(href).pathname; } catch { return href; } })(), title: pv?.title || '' });
+  }
+  marks.forEach((m, i) => { m.n = i + 1; m.cross = i > 0 && m.host !== marks[i - 1].host; });
+  return marks;
+}
+
+// Marca cada troca de página na barra de progresso do rrweb-player (eventos Custom = 5, logo depois do retrato)
+export function withPageTags(events, marks) {
+  if (marks.length < 2) return { events, tags: {} };
+  const out = events.slice(), tags = {};
+  for (const m of marks.slice().reverse()) {
+    const tag = `Página ${m.n}: ${m.title || m.path}${m.cross ? ' (' + m.host + ')' : ''}`;
+    tags[tag] = m.cross ? '#7ad7f0' : '#ffffff';
+    let i = out.findIndex((e) => e.timestamp >= m.ts && e.type === 4);
+    if (i < 0) continue;
+    const snap = out.findIndex((e, j) => j > i && e.type === 2);
+    if (snap > -1) i = snap;
+    out.splice(i + 1, 0, { type: 5, timestamp: out[i].timestamp, data: { tag, payload: { page: m.n } } });
+  }
+  return { events: out, tags };
+}
+
 export async function renderReplay(el, alive, id) {
   const d = await api('session', { id });
   if (!alive()) return;
@@ -61,7 +97,7 @@ export async function renderReplay(el, alive, id) {
   // linha do tempo
   const t0 = new Date(s.started_at).getTime();
   const items = [
-    ...d.pageviews.map((p) => ({ k: 'pv', ts: new Date(p.ts).getTime(), a: p.title || p.path, b: p.path + ' / ' + fmtDur(p.duration_ms) + (p.doc_h ? ', rolou ' + Math.min(100, Math.round((Math.max(p.max_scroll_px, p.vh || 0) / p.doc_h) * 100)) + '%' : ''), path: p.path })),
+    ...d.pageviews.map((p) => ({ k: 'pv', id: p.id, ts: new Date(p.ts).getTime(), a: p.title || p.path, b: p.path + ' / ' + fmtDur(p.duration_ms) + (p.doc_h ? ', rolou ' + Math.min(100, Math.round((Math.max(p.max_scroll_px, p.vh || 0) / p.doc_h) * 100)) + '%' : ''), path: p.path })),
     ...d.events.map((e) => {
       const href = e.meta?.href || '';
       const isGoal = e.type === 'click' && href && isGoalHref(e.meta, s.goal);
@@ -77,19 +113,21 @@ export async function renderReplay(el, alive, id) {
   const drawTl = () => {
     const only = $('#only-sig').checked;
     $('#tl').innerHTML = items.filter((it) => !only || ['rage', 'dead', 'error', 'pv', 'goal'].includes(it.k)).map((it, i) => `
-      <div class="tl-item ${it.k === 'pv' ? 'pv-item' : ''}" data-ts="${it.ts}">
+      <div class="tl-item ${it.k === 'pv' ? 'pv-item' : ''}" data-ts="${it.ts}" ${it.k === 'pv' ? `data-pv="${esc(it.id)}"` : ''}>
         <span class="t">${fmtClock(it.ts - startTs)}</span><span class="d ${it.k}"></span>
         <div class="x"><div title="${esc(it.a)}">${esc(it.a)}</div>${it.b ? `<div class="muted small" title="${esc(it.b)}">${esc(it.b)}</div>` : ''}
         ${it.k === 'pv' ? `<a class="small" href="#/heatmap?page=${encodeURIComponent(it.path)}&device=${s.device}" data-stop>Ver mapa de calor</a>` : ''}</div>
       </div>`).join('') || '<div class="muted small">Sem eventos.</div>';
-    $$('.tl-item', $('#tl')).forEach((x) => (x.onclick = (e) => { if (e.target.closest('[data-stop]')) return; seek(+x.dataset.ts); }));
+    $$('.tl-item', $('#tl')).forEach((x) => (x.onclick = (e) => { if (e.target.closest('[data-stop]')) return; x.dataset.pv ? seekPage(x.dataset.pv) : seek(+x.dataset.ts); }));
   };
   $('#only-sig').onchange = drawTl;
   drawTl();
 
   // player
-  let player = null;
+  let player = null, marks = [];
   const seek = (ts) => { if (player) { player.goto(Math.max(0, ts - startTs - 800), true); } };
+  const seekMark = (m) => { if (player && m) player.goto(Math.max(0, m.ts - startTs + 50), true); };
+  const seekPage = (pvId) => { const m = marks.find((x) => x.pv?.id === pvId); m ? seekMark(m) : seek(+($(`.tl-item[data-pv="${pvId}"]`)?.dataset.ts || startTs)); };
   const box = $('#player');
   if (!d.chunks.length) {
     box.innerHTML = '<div class="empty" style="color:#aab0c2"><h2 style="color:#fff">Sessão sem gravação</h2>Esta sessão ficou fora da amostra de gravação ou foi gravada antes da instalação completa. Os eventos ao lado continuam válidos.</div>';
@@ -104,13 +142,45 @@ export async function renderReplay(el, alive, id) {
   }
   startTs = events[0].timestamp;
   drawTl();
-  box.innerHTML = '';
+  marks = pageMarks(events, d.pageviews);
+  const tagged = withPageTags(events, marks);
+  // barra de endereço: página atual, anterior/próxima e aviso quando a página troca
+  box.classList.add('with-bar');
+  box.innerHTML = `${marks.length > 1 ? `<div class="pg-bar" id="pg-bar">
+      <button class="pg-btn" id="pg-prev" title="Página anterior" aria-label="Página anterior">‹</button>
+      <span class="pg-n" id="pg-n"></span><span class="pg-url" id="pg-url"></span>
+      <button class="pg-btn" id="pg-next" title="Próxima página" aria-label="Próxima página">›</button></div>` : ''}
+    <div id="rr"></div><div class="pg-flash" id="pg-flash" hidden></div>`;
+  const target = $('#rr', box);
   const w = box.clientWidth - 24;
-  const h = Math.max(320, Math.min(innerHeight - 280, w * 0.62));
+  const h = Math.max(320, Math.min(innerHeight - 280, w * 0.62)) - (marks.length > 1 ? 44 : 0);
   player = new window.RV.Player({
-    target: box,
-    props: { events, width: w, height: h, autoPlay: true, skipInactive: true, showController: true, speedOption: [1, 2, 4, 8], mouseTail: { strokeStyle: '#ffd23f', lineWidth: 2 }, UNSAFE_replayCanvas: false },
+    target,
+    props: { events: tagged.events, tags: tagged.tags, width: w, height: h, autoPlay: true, skipInactive: true, showController: true, speedOption: [1, 2, 4, 8], mouseTail: { strokeStyle: '#ffd23f', lineWidth: 2 }, UNSAFE_replayCanvas: false },
   });
+  let curPage = -1, flashT = 0;
+  const showPage = (i, flash) => {
+    if (i === curPage || !marks.length) return;
+    const m = marks[i], before = curPage;
+    curPage = i;
+    if (marks.length < 2) return;
+    $('#pg-n', box).textContent = `Página ${m.n} de ${marks.length}`;
+    $('#pg-url', box).innerHTML = `<b>${esc(m.title || m.path)}</b> <span>${esc(m.host + m.path)}</span>`;
+    $('#pg-url', box).title = m.href;
+    $('#pg-prev', box).disabled = i === 0;
+    $('#pg-next', box).disabled = i === marks.length - 1;
+    if (flash && before > -1) {
+      const f = $('#pg-flash', box);
+      f.innerHTML = `${m.cross ? 'Foi para outro site' : 'Trocou de página'} → <b>${esc(m.title || m.path)}</b>${m.cross ? ' <span>' + esc(m.host) + '</span>' : ''}`;
+      f.hidden = false; f.classList.remove('out');
+      clearTimeout(flashT); flashT = setTimeout(() => f.classList.add('out'), 1800);
+    }
+  };
+  if (marks.length > 1) {
+    $('#pg-prev', box).onclick = () => curPage > 0 && seekMark(marks[curPage - 1]);
+    $('#pg-next', box).onclick = () => curPage < marks.length - 1 && seekMark(marks[curPage + 1]);
+  }
+  showPage(0, false);
   // destaca o item atual da linha do tempo
   let last = null;
   player.addEventListener('ui-update-current-time', (e) => {
@@ -119,5 +189,8 @@ export async function renderReplay(el, alive, id) {
     let cur = null;
     for (const x of $$('.tl-item', $('#tl'))) { if (+x.dataset.ts <= now + 300) cur = x; else break; }
     if (cur !== last) { last?.classList.remove('now'); cur?.classList.add('now'); last = cur; }
+    let pi = 0;
+    for (let i = 0; i < marks.length; i++) if (marks[i].ts <= now + 60) pi = i;
+    showPage(pi, true);
   });
 }
