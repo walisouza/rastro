@@ -1,47 +1,14 @@
 // Rastro — reprodução de sessão (rrweb-player) com linha do tempo de eventos
 import { api, esc, fmtDur, fmtClock, fmtDate, devIcon, devName, go, $, $$, icon, toast } from './app.js';
 import { loadEvents } from './chunks.js';
+import { mountPlayer, ensureCss, standaloneHtml, PLAYER_CSS } from './player.js';
+
+ensureCss();
 
 function isGoalHref(m, goal) {
   if (!m || !m.href) return false;
   const pats = String(goal || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
   return pats.length ? pats.some((p) => m.href.toLowerCase().includes(p)) : m.out === '1';
-}
-
-const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
-
-// Páginas da gravação: cada página começa num Meta (4) seguido do retrato completo (2). Liga cada uma à
-// página vista (pageview) que começou logo antes, para mostrar título e endereço no player.
-export function pageMarks(events, pageviews) {
-  const pvs = [...pageviews].map((p) => ({ ...p, t: new Date(p.ts).getTime() })).sort((a, b) => a.t - b.t);
-  const marks = [];
-  for (const e of events) {
-    if (e.type !== 4) continue;
-    let pv = null;
-    for (const p of pvs) { if (p.t <= e.timestamp + 2000) pv = p; else break; }
-    const href = e.data?.href || pv?.url || '';
-    const key = pv ? pv.id : href;
-    if (marks.length && marks[marks.length - 1].key === key) continue; // novo retrato da mesma página
-    marks.push({ key, ts: e.timestamp, pv, href, host: hostOf(href), path: pv?.path || (() => { try { return new URL(href).pathname; } catch { return href; } })(), title: pv?.title || '' });
-  }
-  marks.forEach((m, i) => { m.n = i + 1; m.cross = i > 0 && m.host !== marks[i - 1].host; });
-  return marks;
-}
-
-// Marca cada troca de página na barra de progresso do rrweb-player (eventos Custom = 5, logo depois do retrato)
-export function withPageTags(events, marks) {
-  if (marks.length < 2) return { events, tags: {} };
-  const out = events.slice(), tags = {};
-  for (const m of marks.slice().reverse()) {
-    const tag = `Página ${m.n}: ${m.title || m.path}${m.cross ? ' (' + m.host + ')' : ''}`;
-    tags[tag] = m.cross ? '#7ad7f0' : '#ffffff';
-    let i = out.findIndex((e) => e.timestamp >= m.ts && e.type === 4);
-    if (i < 0) continue;
-    const snap = out.findIndex((e, j) => j > i && e.type === 2);
-    if (snap > -1) i = snap;
-    out.splice(i + 1, 0, { type: 5, timestamp: out[i].timestamp, data: { tag, payload: { page: m.n } } });
-  }
-  return { events: out, tags };
 }
 
 export async function renderReplay(el, alive, id) {
@@ -65,7 +32,9 @@ export async function renderReplay(el, alive, id) {
       <div><a class="btn ghost sm" href="#/sessions" style="margin-left:-10px">${icon('back')} Sessões</a>
         <h1 style="margin-top:6px">Sessão de ${fmtDate(s.started_at).toLowerCase()}</h1>
         <p>${devIcon(s.device)} ${devName(s.device)}, ${esc(s.browser || '')} no ${esc(s.os || '')}, tela ${s.screen_w}×${s.screen_h}. ${fmtDur(s.duration_ms)} e ${s.pageviews} página${s.pageviews > 1 ? 's' : ''}.</p></div>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="btn" id="dl" disabled title="Baixa um arquivo .html que toca a gravação sozinho, sem login">${icon('download')} Baixar</button>
+        <button class="btn admin-only" id="share-btn" title="Cria um link que abre só esta gravação, sem login">${icon('copy')} Compartilhar</button>
         <button class="btn" id="prev" ${prev ? '' : 'disabled'}>Anterior</button>
         <button class="btn" id="next" ${next ? '' : 'disabled'}>Próxima</button>
       </div>
@@ -73,6 +42,20 @@ export async function renderReplay(el, alive, id) {
     <div class="replay-layout">
       <div><div class="player-box" id="player"><span class="spin"></span>&nbsp; Carregando gravação…</div></div>
       <aside>
+        <section class="panel share-panel" id="share" hidden style="margin-bottom:12px">
+          <div class="panel-head"><h2>Compartilhar gravação</h2></div>
+          <p class="muted small" style="margin:0 0 10px">Quem tiver o link assiste a esta gravação${chain.length > 1 ? ' (com a jornada entre sites)' : ''} sem precisar de login. Não mostra visitante, origem nem campanha.</p>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select class="sel" id="share-days" style="width:auto"><option value="1">Vale 1 dia</option><option value="7" selected>Vale 7 dias</option><option value="30">Vale 30 dias</option></select>
+            <button class="btn primary" id="share-make">Criar link</button>
+          </div>
+          <div id="share-out" hidden style="margin-top:10px">
+            <input class="inp" id="share-url" readonly style="width:100%">
+            <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px">
+              <span class="muted small" id="share-exp"></span><button class="btn sm" id="share-copy">${icon('copy')} Copiar link</button>
+            </div>
+          </div>
+        </section>
         <section class="panel" style="margin-bottom:12px">
           <dl class="meta-grid">
             <dt>Origem</dt><dd title="${esc(s.referrer || '')}">${esc(src)}${s.utm_campaign ? ' / ' + esc(s.utm_campaign) : ''}</dd>
@@ -102,6 +85,46 @@ export async function renderReplay(el, alive, id) {
   $('#prev').onclick = () => nav(prev);
   if ($('#only-site')) $('#only-site').onchange = (e) => { sessionStorage.setItem('rastro_only_site', e.target.checked ? '1' : '0'); renderReplay(el, alive, id); };
   $('#next').onclick = () => nav(next);
+  $('#share-btn').onclick = () => { const p = $('#share'); p.hidden = !p.hidden; if (!p.hidden) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  $('#share-make').onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await api('share', { id, days: $('#share-days').value });
+      const link = new URL('share.html', location.href.split('#')[0]).href + '#' + r.token;
+      $('#share-url').value = link;
+      $('#share-exp').textContent = 'Vale até ' + new Date(r.exp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      $('#share-out').hidden = false;
+      $('#share-url').select();
+    } catch (er) { toast(er.message); }
+    e.target.disabled = false;
+  };
+  $('#share-copy').onclick = async () => {
+    const v = $('#share-url').value;
+    try { await navigator.clipboard.writeText(v); } catch { $('#share-url').select(); document.execCommand('copy'); }
+    toast('Link copiado');
+  };
+  let loaded = null;
+  $('#dl').onclick = async (e) => {
+    if (!loaded) return;
+    e.target.disabled = true;
+    try {
+      const get = (p) => fetch(new URL(p, location.href.split('#')[0])).then((r) => { if (!r.ok) throw new Error('não baixou ' + p); return r.text(); });
+      const [vendorJs, rrCss, playerSrc] = await Promise.all([get('vendor/vendor.js'), get('vendor/player.css'), get('player.js')]);
+      const sites = chain.length > 1 && !onlyHere ? chain.map((c) => c.site_name).join(' → ') : (s.site_name || '');
+      const title = `Sessão de ${fmtDate(s.started_at).toLowerCase()}${sites ? ' — ' + sites : ''}`;
+      const info = `${devName(s.device)}, ${s.browser || ''} no ${s.os || ''}, tela ${s.screen_w}×${s.screen_h}. ${fmtDur(s.duration_ms)} e ${s.pageviews} página${s.pageviews > 1 ? 's' : ''}.`;
+      const html = standaloneHtml({ title, info, events: loaded, pageviews: d.pageviews, vendorJs, playerCss: rrCss + PLAYER_CSS, playerSrc });
+      const a = document.createElement('a');
+      const t = new Date(s.started_at);
+      const p2 = (n) => String(n).padStart(2, '0');
+      a.download = `rastro-sessao-${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}-${p2(t.getHours())}${p2(t.getMinutes())}.html`;
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      toast('Gravação baixada');
+    } catch (er) { toast(er.message); }
+    e.target.disabled = false;
+  };
   $('#del').onclick = async () => {
     if (!confirm('Excluir esta sessão e a gravação dela?')) return;
     await api('session/' + id, {}, { method: 'DELETE' });
@@ -138,10 +161,9 @@ export async function renderReplay(el, alive, id) {
   drawTl();
 
   // player
-  let player = null, marks = [];
-  const seek = (ts) => { if (player) { player.goto(Math.max(0, ts - startTs - 800), true); } };
-  const seekMark = (m) => { if (player && m) player.goto(Math.max(0, m.ts - startTs + 50), true); };
-  const seekPage = (pvId) => { const m = marks.find((x) => x.pv?.id === pvId); m ? seekMark(m) : seek(+($(`.tl-item[data-pv="${pvId}"]`)?.dataset.ts || startTs)); };
+  let pl = null;
+  const seek = (ts) => pl?.seekTs(ts);
+  const seekPage = (pvId) => { if (!pl) return; const m = pl.marks.find((x) => x.pv?.id === pvId); m ? pl.seekMark(m) : seek(+($(`.tl-item[data-pv="${pvId}"]`)?.dataset.ts || startTs)); };
   const box = $('#player');
   if (!d.chunks.length) {
     box.innerHTML = '<div class="empty" style="color:#aab0c2"><h2 style="color:#fff">Sessão sem gravação</h2>Esta sessão ficou fora da amostra de gravação ou foi gravada antes da instalação completa. Os eventos ao lado continuam válidos.</div>';
@@ -156,55 +178,16 @@ export async function renderReplay(el, alive, id) {
   }
   startTs = events[0].timestamp;
   drawTl();
-  marks = pageMarks(events, d.pageviews);
-  const tagged = withPageTags(events, marks);
-  // barra de endereço: página atual, anterior/próxima e aviso quando a página troca
-  box.classList.add('with-bar');
-  box.innerHTML = `${marks.length > 1 ? `<div class="pg-bar" id="pg-bar">
-      <button class="pg-btn" id="pg-prev" title="Página anterior" aria-label="Página anterior">‹</button>
-      <span class="pg-n" id="pg-n"></span><span class="pg-url" id="pg-url"></span>
-      <button class="pg-btn" id="pg-next" title="Próxima página" aria-label="Próxima página">›</button></div>` : ''}
-    <div id="rr"></div><div class="pg-flash" id="pg-flash" hidden></div>`;
-  const target = $('#rr', box);
-  const w = box.clientWidth - 24;
-  const h = Math.max(320, Math.min(innerHeight - 280, w * 0.62)) - (marks.length > 1 ? 44 : 0);
-  player = new window.RV.Player({
-    target,
-    props: { events: tagged.events, tags: tagged.tags, width: w, height: h, autoPlay: true, skipInactive: true, showController: true, speedOption: [1, 2, 4, 8], mouseTail: { strokeStyle: '#ffd23f', lineWidth: 2 }, UNSAFE_replayCanvas: false },
-  });
-  let curPage = -1, flashT = 0;
-  const showPage = (i, flash) => {
-    if (i === curPage || !marks.length) return;
-    const m = marks[i], before = curPage;
-    curPage = i;
-    if (marks.length < 2) return;
-    $('#pg-n', box).textContent = `Página ${m.n} de ${marks.length}`;
-    $('#pg-url', box).innerHTML = `<b>${esc(m.title || m.path)}</b> <span>${esc(m.host + m.path)}</span>`;
-    $('#pg-url', box).title = m.href;
-    $('#pg-prev', box).disabled = i === 0;
-    $('#pg-next', box).disabled = i === marks.length - 1;
-    if (flash && before > -1) {
-      const f = $('#pg-flash', box);
-      f.innerHTML = `${m.cross ? 'Foi para outro site' : 'Trocou de página'} → <b>${esc(m.title || m.path)}</b>${m.cross ? ' <span>' + esc(m.host) + '</span>' : ''}`;
-      f.hidden = false; f.classList.remove('out');
-      clearTimeout(flashT); flashT = setTimeout(() => f.classList.add('out'), 1800);
-    }
-  };
-  if (marks.length > 1) {
-    $('#pg-prev', box).onclick = () => curPage > 0 && seekMark(marks[curPage - 1]);
-    $('#pg-next', box).onclick = () => curPage < marks.length - 1 && seekMark(marks[curPage + 1]);
-  }
-  showPage(0, false);
+  loaded = events;
+  $('#dl').disabled = false;
   // destaca o item atual da linha do tempo
   let last = null;
-  player.addEventListener('ui-update-current-time', (e) => {
-    if (!document.body.contains(box)) { try { player.pause(); } catch {} return; }
-    const now = startTs + (e.payload || 0);
-    let cur = null;
-    for (const x of $$('.tl-item', $('#tl'))) { if (+x.dataset.ts <= now + 300) cur = x; else break; }
-    if (cur !== last) { last?.classList.remove('now'); cur?.classList.add('now'); last = cur; }
-    let pi = 0;
-    for (let i = 0; i < marks.length; i++) if (marks[i].ts <= now + 60) pi = i;
-    showPage(pi, true);
+  pl = mountPlayer(box, {
+    events, pageviews: d.pageviews,
+    onTime: (now) => {
+      let cur = null;
+      for (const x of $$('.tl-item', $('#tl'))) { if (+x.dataset.ts <= now + 300) cur = x; else break; }
+      if (cur !== last) { last?.classList.remove('now'); cur?.classList.add('now'); last = cur; }
+    },
   });
 }

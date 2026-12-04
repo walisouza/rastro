@@ -292,14 +292,6 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 .replay-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .player-box { background: #070708; border: 1px solid var(--line-2); border-radius: var(--r-l); padding: 12px; min-height: 420px; display: flex; align-items: center; justify-content: center; color: #aab0c2; }
-.player-box .rr-player { box-shadow: none; background: transparent; border-radius: 8px; }
-.player-box .rr-controller { background: #141416 !important; border-radius: 0 0 8px 8px; }
-.player-box .rr-timeline__time, .player-box .rr-controller__btns button { color: #e8eaf0 !important; }
-.player-box .rr-controller__btns button svg { fill: #e8eaf0; }
-.player-box .rr-controller__btns button.active { background: var(--accent) !important; color: var(--accent-ink) !important; }
-.player-box .rr-progress { background: #27272b !important; }
-.player-box .rr-progress__step { background: var(--accent) !important; }
-.player-box .rr-progress__handler { background: #f7f4e4 !important; }
 .timeline { max-height: 70vh; overflow-y: auto; margin: 0 -8px; padding: 0 8px; }
 .tl-item { display: grid; grid-template-columns: 46px 18px 1fr; gap: 8px; align-items: start; padding: 8px 8px; border-radius: 12px; cursor: pointer; }
 .tl-item:hover { background: var(--panel-2); }
@@ -764,21 +756,7 @@ h1 { font-weight: 600; letter-spacing: -.03em; }
 .seo-sp label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
 .seo-sp .inp { width: 72px; height: 32px; }
 
-/* ---------------------------------------------------------------- replay com várias páginas */
-.player-box.with-bar { flex-direction: column; align-items: stretch; justify-content: flex-start; position: relative; }
-.pg-bar { display: flex; align-items: center; gap: 10px; height: 36px; margin-bottom: 8px; padding: 0 6px; background: #141416; border-radius: 8px; color: #e8eaf0; font-size: 13px; min-width: 0; }
-.pg-btn { flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #e8eaf0; font-size: 20px; line-height: 1; cursor: pointer; }
-.pg-btn:hover:not(:disabled) { background: #27272b; }
-.pg-btn:disabled { opacity: .3; cursor: default; }
-.pg-n { flex: none; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
-:root[data-theme="light"] .pg-n { color: #f5ee9e; }
-.pg-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pg-url span { color: #8a8f9c; margin-left: 6px; }
-.pg-flash { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); max-width: 80%; padding: 8px 16px; border-radius: 999px; background: rgba(11, 11, 12, .88); color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 24px rgba(0,0,0,.4); pointer-events: none; z-index: 5; transition: opacity .4s; }
-.pg-flash b { color: #f5ee9e; }
-.pg-flash span { color: #7ad7f0; margin-left: 4px; }
-.pg-flash.out { opacity: 0; }
-.player-box .rr-progress div[title] { width: 3px !important; height: 14px !important; top: 50% !important; border-radius: 2px; z-index: 2; box-shadow: 0 0 0 1px #070708; }
+/* ---------------------------------------------------------------- replay: jornada entre sites (o CSS do player está em player.js) */
 .chain-list { list-style: none; margin: 0 0 12px; padding: 0; counter-reset: c; }
 .chain-list li { position: relative; padding: 6px 0 6px 28px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .chain-list li::before { counter-increment: c; content: counter(c); position: absolute; left: 0; top: 7px; width: 18px; height: 18px; border-radius: 50%; background: var(--line-2); color: var(--muted); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
