@@ -64,8 +64,26 @@ import { gzipSync, strToU8 } from 'fflate';
   var os = /Windows/.test(UA) ? 'Windows' : /iPhone|iPad|iPod/.test(UA) ? 'iOS' : /Android/.test(UA) ? 'Android'
     : /Mac OS X|Macintosh/.test(UA) ? 'macOS' : /Linux/.test(UA) ? 'Linux' : 'Outro';
 
+  // ---------------------------------------------------------------- jornada entre domínios (parâmetro _rs)
+  // Link vindo de outro site do mesmo grupo: _rs=<visitante>.<sessão>.<hora em base 36>.<gravando 1|0>.
+  // Vale por 5 min (link copiado e aberto depois não junta pessoas diferentes) e sai da barra de endereço na hora.
+  var LINK = null;
+  (function () {
+    var m = /[?&]_rs=([^&#]*)/.exec(location.search);
+    if (!m) return;
+    var p = decodeURIComponent(m[1]).split('.'), t = parseInt(p[2], 36);
+    var U = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (/^[\w-]{8,64}$/.test(p[0] || '') && U.test(p[1] || '') && t && Math.abs(Date.now() - t) < 5 * 60e3) LINK = { vid: p[0], sid: p[1], rp: p[3] === '1' };
+    try {
+      var u = new URL(location.href);
+      u.searchParams.delete('_rs');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    } catch (e) {}
+  })();
+
   // ---------------------------------------------------------------- visitante e sessão (30 min de inatividade)
   var vid = LS.get('rs_vid'), isNew = !vid;
+  if (LINK && LINK.vid !== vid) { vid = LINK.vid; LS.set('rs_vid', vid); }
   if (!vid) { vid = uuid(); LS.set('rs_vid', vid); }
   var sess = null;
   try { sess = JSON.parse(LS.get('rs_sess') || 'null'); } catch (e) {}
@@ -76,6 +94,8 @@ import { gzipSync, strToU8 } from 'fflate';
       id: uuid(), k: KEY, ts: now(), last: now(), seq: 0, rp: null, nw: isNew, ref: ref, lp: normPath(location.pathname),
       utm: { s: qs.get('utm_source') || '', m: qs.get('utm_medium') || '', c: qs.get('utm_campaign') || '' },
     };
+    // continua a jornada do outro site: guarda de qual sessão veio e, se lá estava gravando, grava aqui também
+    if (LINK && LINK.sid !== sess.id) { sess.from = LINK.sid; sess.lrp = LINK.rp; }
   }
   function saveSess() { sess.last = now(); LS.set('rs_sess', JSON.stringify(sess)); }
 
@@ -175,7 +195,7 @@ import { gzipSync, strToU8 } from 'fflate';
     if (link && link.href && !/^(javascript|mailto|tel):/i.test(link.href)) {
       var out = 0;
       try { out = new URL(link.href, location.href).hostname !== location.hostname ? 1 : 0; } catch (err) {}
-      ev.m = { href: link.href.slice(0, 500), out: String(out) };
+      ev.m = { href: link.href.replace(/([?&])_rs=[^&#]*&?/, '$1').replace(/[?&](#|$)/, '$1').slice(0, 500), out: String(out) };
     } else {
       // botões (sem link): guarda o texto e o "componente" para usar como conversão em lojas
       // (ex.: Nuvemshop "Comprar" = data-component="product.add-to-cart", "Iniciar compra" = cart.checkout-button)
@@ -203,6 +223,31 @@ import { gzipSync, strToU8 } from 'fflate';
       }, 1000);
     }
   }, true);
+
+  // ---------------------------------------------------------------- links para os outros sites do grupo
+  // cfg.ld = domínios dos sites do mesmo grupo (ex.: dunamismovement.com, dunamisfabric.com). No clique
+  // (esquerdo, do meio ou Enter), o link ganha _rs com o visitante e a sessão, e o outro site continua a jornada.
+  function linked(host) {
+    var ld = cfg.ld || [];
+    if (!ld.length || host === location.hostname) return false;
+    host = host.toLowerCase();
+    for (var i = 0; i < ld.length; i++) if (host === ld[i] || host.slice(-ld[i].length - 1) === '.' + ld[i]) return true;
+    return false;
+  }
+  function decorate(e) {
+    if (stopped || (e.button && e.button !== 1)) return;
+    var t = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
+    var a = t && t.closest && t.closest('a[href]');
+    if (!a) return;
+    try {
+      var u = new URL(a.href, location.href);
+      if (!/^https?:$/.test(u.protocol) || !linked(u.hostname)) return;
+      u.searchParams.set('_rs', [vid, sess.id, now().toString(36), sess.rp ? 1 : 0].join('.'));
+      a.href = u.href;
+    } catch (err) {}
+  }
+  document.addEventListener('click', decorate, true);
+  document.addEventListener('auxclick', decorate, true);
 
   // ---------------------------------------------------------------- movimento e hover (desktop)
   var curZone = null, curSel = null, curTxt = '', enter = 0, lastMove = 0;
@@ -249,7 +294,7 @@ import { gzipSync, strToU8 } from 'fflate';
     return {
       id: sess.id, vid: vid, new: sess.nw, ts: sess.ts, now: now(), dev: dev, br: br, os: os,
       lang: navigator.language, tz: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone,
-      sw: screen.width, sh: screen.height, ref: sess.ref, utm: sess.utm, lp: sess.lp,
+      sw: screen.width, sh: screen.height, ref: sess.ref, utm: sess.utm, lp: sess.lp, from: sess.from || undefined,
     };
   }
   function pvPayload(p) {
@@ -366,7 +411,7 @@ import { gzipSync, strToU8 } from 'fflate';
   // ---------------------------------------------------------------- session replay (rrweb)
   var stopRec = null;
   function startReplay() {
-    if (sess.rp === null) { sess.rp = Math.random() < cfg.rs; saveSess(); }
+    if (sess.rp === null) { sess.rp = sess.lrp && cfg.rs > 0 ? true : Math.random() < cfg.rs; saveSess(); }
     if (!sess.rp || stopRec || stopped) return;
     try {
       stopRec = record({
