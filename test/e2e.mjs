@@ -1,5 +1,7 @@
 // Teste ponta a ponta: script de captura -> API -> banco -> relatórios
 import { chromium } from 'playwright-core';
+import { existsSync } from 'node:fs';
+const LINUX_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 import { startServer } from './server.mjs';
 
 const { server, url, db } = await startServer({ port: 8899, proxy: process.env.E2E_PROXY });
@@ -21,7 +23,7 @@ ok(site.site_key, 'site criado ' + site.site_key);
 globalThis.__TEST_KEY = site.site_key;
 await api('groups', { method: 'POST', body: JSON.stringify({ site_id: site.id, name: 'Produto', match_type: 'prefix', pattern: '/site/produto' }) }, token);
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || (existsSync(LINUX_CHROME) ? LINUX_CHROME : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') });
 const errors = [];
 async function visit(viewport, script) {
   const ctx = await browser.newContext({ viewport, userAgent: viewport.width < 600 ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36' });
