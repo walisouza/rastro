@@ -70,5 +70,19 @@ await ing({ s: c, p: [{ id: pv, seq: 1, path: '/home', ts: te, dur: 1000 }], e: 
 ] });
 const rc = (await db.query(`select errors, (select count(*)::int from hm_events where session_id=$1 and type='error') e, (select count(*)::int from hm_events where session_id=$1 and type='error_ext') x from hm_sessions where id=$1`, [c.id])).rows[0];
 ok(rc.errors === 2 && rc.e === 2 && rc.x === 6, `erros do site: ${rc.errors} (esperado 2), de fora: ${rc.x} (esperado 6, guardados à parte)`);
+
+// 4) jornada entre domínios: a sessão guarda de qual sessão do outro site veio (s.from); lixo é ignorado sem quebrar o lote
+const prevOf = async (x) => (await db.query('select prev_session_id p from hm_sessions where id=$1', [x.id])).rows[0]?.p;
+const orig = sess('vis-j', '2026-11-02T15:00:00-03:00', '2026-11-02T15:01:00-03:00', true);
+await ing({ s: orig, p: [], e: [] });
+const cont = { ...sess('vis-j', '2026-11-02T15:01:00-03:00', '2026-11-02T15:02:00-03:00', true), from: orig.id };
+await ing({ s: cont, p: [], e: [] });
+ok(await prevOf(cont) === orig.id, 'sessão que chegou pelo link guarda a sessão de origem');
+const lixo = { ...sess('vis-k', '2026-11-02T15:00:00-03:00', '2026-11-02T15:01:00-03:00', true), from: "x'; drop table hm_sessions; --" };
+const rl = await ing({ s: lixo, p: [], e: [] });
+ok(rl.ok && (await prevOf(lixo)) === null, 'origem inválida é ignorada e o lote entra');
+const self = { ...sess('vis-l', '2026-11-02T15:00:00-03:00', '2026-11-02T15:01:00-03:00', true) }; self.from = self.id;
+await ing({ s: self, p: [], e: [] });
+ok((await prevOf(self)) === null, 'sessão não aponta para si mesma');
 console.log(fails ? `\n${fails} FALHA(S)` : '\ntudo certo');
 process.exit(fails ? 1 : 0);
