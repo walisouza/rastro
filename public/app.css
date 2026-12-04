@@ -779,3 +779,8 @@ h1 { font-weight: 600; letter-spacing: -.03em; }
 .pg-flash span { color: #7ad7f0; margin-left: 4px; }
 .pg-flash.out { opacity: 0; }
 .player-box .rr-progress div[title] { width: 3px !important; height: 14px !important; top: 50% !important; border-radius: 2px; z-index: 2; box-shadow: 0 0 0 1px #070708; }
+.chain-list { list-style: none; margin: 0 0 12px; padding: 0; counter-reset: c; }
+.chain-list li { position: relative; padding: 6px 0 6px 28px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.chain-list li::before { counter-increment: c; content: counter(c); position: absolute; left: 0; top: 7px; width: 18px; height: 18px; border-radius: 50%; background: var(--line-2); color: var(--muted); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+.chain-list li.on::before { background: var(--accent); color: var(--accent-ink); }
+.chain-list li:not(:last-child)::after { content: ''; position: absolute; left: 8.5px; top: 27px; bottom: -7px; width: 1px; background: var(--line-2); }

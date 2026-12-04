@@ -502,6 +502,9 @@ async function route() {
   $$('.nav a, .tabbar a, .sheet a').forEach((a) => a.classList.toggle('on', a.dataset.k === view || (view === 'session' && a.dataset.k === 'sessions')));
   const more = $('#m-more'); if (more) more.classList.toggle('on', ['pages', 'seo', 'funnel', 'settings', 'users'].includes(view));
   if ($('#appbar-t')) $('#appbar-t').textContent = TITLES[view] || '';
+  // link que já diz o site (ex.: mapa de calor de uma página de outro site na jornada entre domínios)
+  const qSite = q.get('site');
+  if (qSite && qSite !== S.siteId && S.sites.some((x) => x.id === qSite)) { S.siteId = qSite; store.set('site', qSite); await loadGroupsCount(); }
   renderTopbar(view);
   const el = $('#view');
   if (!S.sites.length && view !== 'settings' && view !== 'users') { go('#/settings'); return; }
@@ -922,7 +925,7 @@ async function renderSessions(el, alive, q) {
         <td class="num">${fmtDur(s.duration_ms)}</td>
         <td><div class="path-crumbs">${(s.paths || []).slice(0, 4).map((p) => `<span title="${esc(p)}">${esc(p)}</span>`).join('<em>›</em>')}${s.pageviews > 4 ? `<em>+${s.pageviews - 4}</em>` : ''}</div></td>
         <td class="small">${esc(s.utm_source || (s.referrer ? s.referrer.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : 'Direto'))}</td>
-        <td>${s.conv ? `<span class="badge good">converteu</span> ` : ''}${s.rage_clicks ? `<span class="badge bad">${s.rage_clicks} rage</span> ` : ''}${s.dead_clicks ? `<span class="badge warn">${s.dead_clicks} sem resposta</span> ` : ''}${s.errors ? `<span class="badge bad">${s.errors} erro${s.errors > 1 ? 's' : ''}</span>` : ''}</td>
+        <td>${s.conv ? `<span class="badge good">converteu</span> ` : ''}${s.rage_clicks ? `<span class="badge bad">${s.rage_clicks} rage</span> ` : ''}${s.dead_clicks ? `<span class="badge warn">${s.dead_clicks} sem resposta</span> ` : ''}${s.errors ? `<span class="badge bad">${s.errors} erro${s.errors > 1 ? 's' : ''}</span>` : ''}${s.linked ? ` <span class="badge neutral" title="A pessoa passou por outro site do mesmo grupo nesta visita">entre sites</span>` : ''}</td>
         <td class="n">${s.has_replay ? `<span class="btn sm primary">${icon('play')} Assistir</span>` : '<span class="muted small">sem gravação</span>'}</td>
       </tr>`).join('')}</tbody></table></div>
       ${rows.length < total ? `<div style="text-align:center;margin-top:14px"><button class="btn" id="more">Carregar mais</button></div>` : ''}`;
@@ -1014,6 +1017,7 @@ async function renderSettings(el, alive, arg) {
       <form id="sf" class="form-grid">
         <div class="field"><label for="sf-name">Nome</label><input class="inp" id="sf-name" required value="${esc(s.name)}" placeholder="Ex.: Fornalha Tour"></div>
         <div class="field"><label for="sf-dom">Domínios autorizados</label><input class="inp" id="sf-dom" value="${esc((s.domains || []).join(', '))}" placeholder="exemplo.com.br, loja.exemplo.com.br"><span class="hint">Subdomínios entram automaticamente. Deixe vazio para aceitar qualquer domínio.</span></div>
+        <div class="field"><label for="sf-grp">Grupo de sites</label><input class="inp" id="sf-grp" list="sf-grp-l" value="${esc(s.link_group || '')}" placeholder="Ex.: Dunamis"><datalist id="sf-grp-l">${[...new Set(S.sites.map((x) => x.link_group).filter(Boolean))].map((g) => `<option value="${esc(g)}">`).join('')}</datalist><span class="hint">Sites com o mesmo grupo viram uma jornada só: quando a pessoa clica num link de um para o outro (ex.: dunamismovement.com → dunamisfabric.com), o Rastro reconhece o mesmo visitante e o replay toca os dois sites em sequência. Os dois precisam ter o script do Rastro instalado. Vazio: site independente.</span></div>
         <div class="field"><label for="sf-goal">Link ou botão de conversão</label><input class="inp" id="sf-goal" value="${esc(s.goal || '')}" placeholder="sympla.com.br, ingresse.com ou Iniciar compra"><span class="hint">Cliques em links (endereço) ou botões (texto do botão) que contenham esses textos contam como conversão e não como rejeição. Separe por vírgula. Loja Nuvemshop: <b>Iniciar compra</b> (foi para o checkout) ou <b>add-to-cart</b> (adicionou ao carrinho). Vazio: qualquer link para fora do site.</span></div>
         <div class="field"><label for="sf-goal-l">Nome da conversão</label><input class="inp" id="sf-goal-l" value="${esc(s.goal_label || 'Clicou na ticketeria')}" placeholder="Clicou na ticketeria"><span class="hint">Aparece nos relatórios, na jornada e no funil.</span></div>
         <div class="field"><label for="sf-rs">Sessões gravadas</label><select class="sel" id="sf-rs">${[1, 0.5, 0.25, 0.2, 0.1, 0].map((v) => `<option value="${v}" ${+s.replay_sample === v ? 'selected' : ''}>${v ? Math.round(v * 100) + '% das sessões' : 'Não gravar (só mapas e métricas)'}</option>`).join('')}</select><span class="hint">Gravar menos sessões economiza armazenamento em sites com muito tráfego.</span></div>
@@ -1028,7 +1032,7 @@ async function renderSettings(el, alive, arg) {
     const c = $('#sf-cancel'); if (c) c.onclick = () => route();
     $('#sf').onsubmit = async (e) => {
       e.preventDefault();
-      const body = { name: $('#sf-name').value, domains: $('#sf-dom').value, replay_sample: +$('#sf-rs').value, mask_text: $('#sf-mt').checked, replay_days: +$('#sf-rd').value, data_days: +$('#sf-dd').value, goal: $('#sf-goal').value, goal_label: $('#sf-goal-l').value };
+      const body = { name: $('#sf-name').value, domains: $('#sf-dom').value, replay_sample: +$('#sf-rs').value, mask_text: $('#sf-mt').checked, replay_days: +$('#sf-rd').value, data_days: +$('#sf-dd').value, goal: $('#sf-goal').value, goal_label: $('#sf-goal-l').value, link_group: $('#sf-grp').value };
       try {
         const r = isNew ? await api('sites', {}, { method: 'POST', body }) : await api('sites/' + s.id, {}, { method: 'PUT', body });
         S.siteId = r.id; store.set('site', r.id);

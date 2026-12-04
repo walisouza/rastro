@@ -48,6 +48,12 @@ export async function renderReplay(el, alive, id) {
   const d = await api('session', { id });
   if (!alive()) return;
   const s = d.session;
+  // jornada entre sites: por padrão toca as sessões ligadas em sequência; "só este site" volta ao normal
+  const chain = d.chain || [];
+  const onlyHere = chain.length > 1 && sessionStorage.getItem('rastro_only_site') === '1';
+  if (onlyHere) for (const k of ['pageviews', 'events', 'chunks']) d[k] = d[k].filter((x) => !x.sid || x.sid === id);
+  const siteOf = Object.fromEntries(chain.map((c) => [c.id, c.site_name]));
+  const siteIdOf = Object.fromEntries(chain.map((c) => [c.id, c.site_id]));
   let list = [];
   try { list = JSON.parse(sessionStorage.getItem('rastro_list') || '[]'); } catch {}
   const pos = list.indexOf(id);
@@ -78,6 +84,13 @@ export async function renderReplay(el, alive, id) {
             <dt>Sinais</dt><dd>${s.rage_clicks ? `<span class="badge bad">${s.rage_clicks} rage</span> ` : ''}${s.dead_clicks ? `<span class="badge warn">${s.dead_clicks} sem resposta</span> ` : ''}${s.errors ? `<span class="badge bad">${s.errors} erro${s.errors > 1 ? 's' : ''}</span>` : ''}${!s.rage_clicks && !s.dead_clicks && !s.errors ? '<span class="muted">nenhum</span>' : ''}</dd>
           </dl>
         </section>
+        ${chain.length > 1 ? `<section class="panel chain" style="margin-bottom:12px">
+          <div class="panel-head"><h2>Jornada entre sites</h2></div>
+          <ol class="chain-list">${chain.map((c) => `<li class="${c.id === id ? 'on' : ''}">
+            ${c.id === id ? `<b>${esc(c.site_name)}</b>` : `<a href="#/session/${c.id}">${esc(c.site_name)}</a>`}
+            <span class="muted small">${fmtDate(c.started_at).toLowerCase()}, entrou em ${esc(c.landing_path || '—')}${c.has_replay ? '' : ', sem gravação'}</span></li>`).join('')}</ol>
+          <label class="toggle small"><input type="checkbox" id="only-site" ${onlyHere ? 'checked' : ''}> Tocar só este site</label>
+        </section>` : ''}
         <section class="panel">
           <div class="panel-head"><h2>Linha do tempo</h2><label class="toggle small"><input type="checkbox" id="only-sig"> Só problemas</label></div>
           <div class="timeline" id="tl"></div>
@@ -87,6 +100,7 @@ export async function renderReplay(el, alive, id) {
     </div>`;
   const nav = (x) => x && go('#/session/' + x);
   $('#prev').onclick = () => nav(prev);
+  if ($('#only-site')) $('#only-site').onchange = (e) => { sessionStorage.setItem('rastro_only_site', e.target.checked ? '1' : '0'); renderReplay(el, alive, id); };
   $('#next').onclick = () => nav(next);
   $('#del').onclick = async () => {
     if (!confirm('Excluir esta sessão e a gravação dela?')) return;
@@ -97,7 +111,7 @@ export async function renderReplay(el, alive, id) {
   // linha do tempo
   const t0 = new Date(s.started_at).getTime();
   const items = [
-    ...d.pageviews.map((p) => ({ k: 'pv', id: p.id, ts: new Date(p.ts).getTime(), a: p.title || p.path, b: p.path + ' / ' + fmtDur(p.duration_ms) + (p.doc_h ? ', rolou ' + Math.min(100, Math.round((Math.max(p.max_scroll_px, p.vh || 0) / p.doc_h) * 100)) + '%' : ''), path: p.path })),
+    ...d.pageviews.map((p) => ({ k: 'pv', id: p.id, site: siteIdOf[p.sid] || s.site_id, ts: new Date(p.ts).getTime(), a: p.title || p.path, b: (chain.length > 1 && !onlyHere && siteOf[p.sid] ? siteOf[p.sid] + ': ' : '') + p.path + ' / ' + fmtDur(p.duration_ms) + (p.doc_h ? ', rolou ' + Math.min(100, Math.round((Math.max(p.max_scroll_px, p.vh || 0) / p.doc_h) * 100)) + '%' : ''), path: p.path })),
     ...d.events.map((e) => {
       const href = e.meta?.href || '';
       const isGoal = e.type === 'click' && href && isGoalHref(e.meta, s.goal);
@@ -116,7 +130,7 @@ export async function renderReplay(el, alive, id) {
       <div class="tl-item ${it.k === 'pv' ? 'pv-item' : ''}" data-ts="${it.ts}" ${it.k === 'pv' ? `data-pv="${esc(it.id)}"` : ''}>
         <span class="t">${fmtClock(it.ts - startTs)}</span><span class="d ${it.k}"></span>
         <div class="x"><div title="${esc(it.a)}">${esc(it.a)}</div>${it.b ? `<div class="muted small" title="${esc(it.b)}">${esc(it.b)}</div>` : ''}
-        ${it.k === 'pv' ? `<a class="small" href="#/heatmap?page=${encodeURIComponent(it.path)}&device=${s.device}" data-stop>Ver mapa de calor</a>` : ''}</div>
+        ${it.k === 'pv' ? `<a class="small" href="#/heatmap?page=${encodeURIComponent(it.path)}&device=${s.device}${it.site ? '&site=' + it.site : ''}" data-stop>Ver mapa de calor</a>` : ''}</div>
       </div>`).join('') || '<div class="muted small">Sem eventos.</div>';
     $$('.tl-item', $('#tl')).forEach((x) => (x.onclick = (e) => { if (e.target.closest('[data-stop]')) return; x.dataset.pv ? seekPage(x.dataset.pv) : seek(+x.dataset.ts); }));
   };
