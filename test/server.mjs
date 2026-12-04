@@ -38,7 +38,9 @@ export async function startServer({ port = 8899, password = 'teste123', dataDir,
       const root = p.startsWith('/site/') ? 'test' : 'public';
       const file = join(process.cwd(), root, p);
       let data = await readFile(file);
-      if (root === 'test' && file.endsWith('.html')) data = data.toString().replaceAll('__KEY__', globalThis.__TEST_KEY || '');
+      // 127.0.0.1 faz o papel de um segundo site (outro domínio, outro localStorage) quando há __TEST_KEY_B
+      const key = url.hostname === '127.0.0.1' && globalThis.__TEST_KEY_B ? globalThis.__TEST_KEY_B : globalThis.__TEST_KEY;
+      if (root === 'test' && file.endsWith('.html')) data = data.toString().replaceAll('__KEY__', key || '');
       res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'access-control-allow-origin': '*' });
       res.end(data);
     } catch (e) {

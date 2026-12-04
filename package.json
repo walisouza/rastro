@@ -10,7 +10,8 @@
     "migrate": "node scripts/migrate-from-supabase.mjs",
     "users": "node scripts/users.mjs",
     "test:users": "node test/users.mjs",
-    "test:auth0": "node test/auth0.mjs"
+    "test:auth0": "node test/auth0.mjs",
+    "test:jornada": "node test/jornada.mjs"
   },
   "author": "",
   "license": "ISC",
