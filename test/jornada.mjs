@@ -4,6 +4,9 @@
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import { startServer } from './server.mjs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { rm } from 'node:fs/promises';
 
 const LINUX_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const CHROME = process.env.CHROME || (existsSync(LINUX_CHROME) ? LINUX_CHROME : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
@@ -89,12 +92,60 @@ const marks = await page.$$eval('.rr-progress div[title]', (xs) => xs.map((x) =>
 ok(marks.length === 3, 'três marcas de página na barra de progresso: ' + marks.join(' | '));
 ok(marks.some((m) => m.includes('(127.0.0.1')), 'troca de site aparece na marca');
 const frameTitle = () => page.evaluate(() => document.querySelector('.replayer-wrapper iframe')?.contentDocument?.title || '');
-await page.click('#pg-next'); await page.waitForTimeout(600);
-const bar = await page.$eval('#pg-bar', (b) => b.innerText.replace(/\s+/g, ' '));
+await page.click('.pg-next'); await page.waitForTimeout(600);
+const bar = await page.$eval('.pg-bar', (b) => b.innerText.replace(/\s+/g, ' '));
 ok(/Página 2 de 3/.test(bar) && bar.includes('127.0.0.1'), 'barra do player na página da loja: ' + bar);
 ok(/Produto/.test(await frameTitle()), 'player mostra a página da loja');
 ok(await page.$eval('.chain', (x) => x.innerText.includes('Movimento') && x.innerText.includes('Loja')).catch(() => false), 'painel mostra a jornada entre sites');
-if (process.env.OUT) await page.screenshot({ path: process.env.OUT });
+if (process.env.OUT) { await page.click("#share-btn"); await page.screenshot({ path: process.env.OUT }); await page.click("#share-btn"); }
+
+// baixar: arquivo .html que toca sozinho
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dl')]);
+const file = join(tmpdir(), 'rastro-teste-' + Date.now() + '.html');
+await dl.saveAs(file);
+ok(/^rastro-sessao-\d{4}-\d{2}-\d{2}-\d{4}\.html$/.test(dl.suggestedFilename()), 'nome do arquivo baixado: ' + dl.suggestedFilename());
+const off = await (await pb.newContext({ viewport: { width: 1280, height: 900 }, offline: true })).newPage();
+const oerr = []; off.on('pageerror', (e) => oerr.push(e.message));
+await off.goto('file://' + file);
+await off.waitForSelector('.rr-player', { timeout: 15000 }).catch(() => {});
+await off.waitForTimeout(600);
+ok(await off.$$eval('.rr-progress div[title]', (xs) => xs.length) === 3, 'arquivo baixado toca sem internet, com as 3 páginas marcadas');
+ok(!oerr.length, 'arquivo baixado sem erros: ' + oerr.join(' | '));
+await rm(file, { force: true });
+
+// compartilhar: link sem login, com prazo
+await page.click('#share-btn'); await page.selectOption('#share-days', '1'); await page.click('#share-make');
+await page.waitForSelector('#share-out:not([hidden])');
+const link = await page.$eval('#share-url', (x) => x.value);
+ok(link.startsWith(url + '/share.html#'), 'painel gera o link: ' + link.slice(0, 60) + '…');
+const tok = decodeURIComponent(link.split('#')[1]);
+const sh = await (await fetch(url + '/api/shared?t=' + encodeURIComponent(tok))).json();
+ok(sh.chain?.length === 2 && sh.chunks.length === det.chunks.length, 'link abre a jornada inteira sem login');
+ok(!JSON.stringify(sh).includes(vidA) && !('referrer' in sh.session) && !('utm_source' in sh.session), 'link não mostra visitante nem origem');
+ok(Math.abs(new Date(sh.exp) - Date.now() - 864e5) < 6e4, 'link de 1 dia vence em 1 dia');
+const bad = await fetch(url + '/api/shared?t=' + encodeURIComponent(tok.slice(0, -2) + (tok.endsWith('A') ? 'BB' : 'AA')));
+ok(bad.status === 410, 'link adulterado é recusado');
+const asLogin = await fetch(url + '/api/sites', { headers: { authorization: 'Bearer ' + tok } });
+ok(asLogin.status === 401, 'token do link não entra no painel');
+const otherKey = `${A.id}/00000000-0000-4000-8000-000000000000/1-0-aaaaaa`;
+const foreign = await fetch(url + '/api/shared/chunk?t=' + encodeURIComponent(tok) + '&key=' + encodeURIComponent(otherKey));
+ok(foreign.status === 404, 'link não baixa gravação de outra sessão');
+const mine = await fetch(url + '/api/shared/chunk?t=' + encodeURIComponent(tok) + '&key=' + encodeURIComponent(sh.chunks[0].key));
+ok(mine.ok, 'link baixa as gravações da própria sessão');
+const pub = await (await pb.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+const serr = []; pub.on('pageerror', (e) => serr.push(e.message));
+await pub.route('**/config.js', (r) => r.fulfill({ body: 'window.RASTRO_API="";', contentType: 'text/javascript' }));
+await pub.goto(link);
+await pub.waitForSelector('.rr-player', { timeout: 15000 }).catch(() => {});
+await pub.waitForTimeout(600);
+ok(await pub.$$eval('.pages li', (xs) => xs.length) === 3, 'página do link lista as 3 páginas');
+await pub.click('.pages li:nth-child(2)'); await pub.waitForTimeout(500);
+ok((await pub.$eval('.pg-bar', (b) => b.innerText)).includes('Página 2 de 3'), 'clicar na página da lista pula o player');
+if (process.env.OUT) await pub.screenshot({ path: process.env.OUT.replace(/\.png$/, '-link.png') });
+ok(!serr.length, 'página do link sem erros: ' + serr.join(' | '));
+await pub.goto(url + '/share.html#' + 'x' + tok.slice(1)); await pub.reload(); await pub.waitForTimeout(800);
+ok((await pub.innerText('#app')).includes('vencido ou inválido'), 'link inválido mostra aviso');
+
 ok(!perr.length, 'painel sem erros: ' + perr.join(' | '));
 await pb.close();
 server.close();
