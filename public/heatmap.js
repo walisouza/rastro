@@ -159,8 +159,11 @@ export async function renderHeatmap(el, alive, q) {
     }
     const wrap = $('#stage-wrap');
     const meta = events?.find((e) => e.type === 4)?.data;
-    const vw = meta?.width || snap?.vw || sm.vw || 1440;
-    const vh = meta?.height || snap?.vh || sm.vh || 900;
+    // largura/altura vêm da gravação (dados do visitante): só número, dentro de um limite, antes de ir para o HTML
+    const px = (...xs) => { for (const x of xs) { const n = Number(x); if (Number.isFinite(n) && n > 0) return Math.min(Math.round(n), 20000); } return null; };
+    const vw = px(meta?.width, snap?.vw, sm.vw) || 1440;
+    const vh = px(meta?.height, snap?.vh, sm.vh) || 900;
+    const fold = px(sm.vh) || vh;
     wrap.innerHTML = `
       <div class="stage-info"><span id="st-info"></span><span id="st-pos"></span></div>
       <div class="stage" id="stage"><div class="stage-inner" id="st-inner">
@@ -338,7 +341,7 @@ export async function renderHeatmap(el, alive, q) {
           for (let yy = 0; yy < docH; yy += 4) { if (expAt(yy) < p) { y = yy; break; } }
           if (y != null && y > 10) zonesEl.insertAdjacentHTML('beforeend', `<div class="scroll-mark" style="top:${y}px"><span>${txt}</span></div>`);
         }
-        zonesEl.insertAdjacentHTML('beforeend', `<div class="scroll-mark fold" style="top:${sm.vh || vh}px"><span>Dobra média (${sm.vh || vh}px)</span></div>`);
+        zonesEl.insertAdjacentHTML('beforeend', `<div class="scroll-mark fold" style="top:${fold}px"><span>Dobra média (${fold}px)</span></div>`);
       } else if (mode === 'zones') {
         setCanvas(null);
         const vals = zones.filter((z) => z.r).map((z) => ({ z, v: metric === 'exposure' ? z.exposure || 0 : z[metric] || 0 }));

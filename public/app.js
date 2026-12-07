@@ -132,7 +132,7 @@ export const icon = (k, cls = '') => (ICON_F[k]
 // sol aparece no escuro (vai para o claro), lua no claro; o CSS escolhe qual mostrar
 const themeIco = () => `<span class="th-ico">${icon('sun', 'th-sun')}${icon('moon', 'th-moon')}</span>`;
 export const devIcon = (d) => icon(d === 'mobile' ? 'mobile' : d === 'tablet' ? 'tablet' : 'desktop', 'dev-ico');
-export const devName = (d) => ({ desktop: 'Desktop', mobile: 'Mobile', tablet: 'Tablet' }[d] || d || '—');
+export const devName = (d) => ({ desktop: 'Desktop', mobile: 'Mobile', tablet: 'Tablet' }[d] || esc(d) || '—');
 
 // ================================================================ API
 // RASTRO_API (definido em config.js) aponta para a Edge Function do Supabase; sem ele, usa /api do próprio site

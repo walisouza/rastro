@@ -153,7 +153,7 @@ export async function renderReplay(el, alive, id) {
       <div class="tl-item ${it.k === 'pv' ? 'pv-item' : ''}" data-ts="${it.ts}" ${it.k === 'pv' ? `data-pv="${esc(it.id)}"` : ''}>
         <span class="t">${fmtClock(it.ts - startTs)}</span><span class="d ${it.k}"></span>
         <div class="x"><div title="${esc(it.a)}">${esc(it.a)}</div>${it.b ? `<div class="muted small" title="${esc(it.b)}">${esc(it.b)}</div>` : ''}
-        ${it.k === 'pv' ? `<a class="small" href="#/heatmap?page=${encodeURIComponent(it.path)}&device=${s.device}${it.site ? '&site=' + it.site : ''}" data-stop>Ver mapa de calor</a>` : ''}</div>
+        ${it.k === 'pv' ? `<a class="small" href="#/heatmap?page=${encodeURIComponent(it.path)}&device=${encodeURIComponent(s.device || '')}${it.site ? '&site=' + encodeURIComponent(it.site) : ''}" data-stop>Ver mapa de calor</a>` : ''}</div>
       </div>`).join('') || '<div class="muted small">Sem eventos.</div>';
     $$('.tl-item', $('#tl')).forEach((x) => (x.onclick = (e) => { if (e.target.closest('[data-stop]')) return; x.dataset.pv ? seekPage(x.dataset.pv) : seek(+x.dataset.ts); }));
   };

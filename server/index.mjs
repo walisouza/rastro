@@ -41,7 +41,13 @@ async function serveStatic(pathname, res) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  // Host e caminho vêm do cliente: URL inválida responde 400 em vez de derrubar o processo
+  let url;
+  try { url = new URL(req.url, `http://${req.headers.host || 'localhost'}`); }
+  catch {
+    try { url = new URL(req.url, 'http://localhost'); }
+    catch { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('bad request'); }
+  }
   try {
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       const chunks = []; let size = 0;
